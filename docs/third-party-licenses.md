@@ -8,6 +8,20 @@ relies on. An entry is added in the same pull request as the dependency.
 | [gsplat](https://github.com/nerfstudio-project/gsplat) | 1.5.3 | Apache-2.0 | Gaussian rasteriser. Compiled on Colab with one build flag changed (`-std=c++17` to `-std=c++20`) when PyTorch requires it |
 | [GLM](https://github.com/g-truc/glm) | bundled with gsplat | MIT or Happy Bunny | Compiled into gsplat |
 | [PyTorch](https://github.com/pytorch/pytorch) | provided by Colab | BSD-3-Clause | Tensors and gradients |
+| [torchvision](https://github.com/pytorch/vision) | 0.29.1 | BSD-3-Clause | Needed by LPIPS |
+| [NumPy](https://github.com/numpy/numpy), [SciPy](https://github.com/scipy/scipy) | 2.x, 1.x | BSD-3-Clause | Arrays, nearest-neighbour search |
+| [OpenCV](https://github.com/opencv/opencv-python) (headless) | 5.1 | Apache-2.0 | Reading images, sharpness, tracking. Its wheels bundle FFmpeg under LGPL-2.1 |
+| [COLMAP / pycolmap](https://github.com/colmap/colmap) | 4.2.1 | BSD-3-Clause | Camera estimation |
+| [LPIPS](https://github.com/richzhang/PerceptualSimilarity) | 0.1.4 | BSD-2-Clause | Quality metric. Downloads torchvision's VGG-16 weights when used |
+| [Typer](https://github.com/fastapi/typer) | 0.15 or later | MIT | Command line |
+| [FFmpeg](https://ffmpeg.org) | installed by the user | LGPL or GPL, depending on the build | Run as a separate program, never linked or shipped |
+| pytest, Ruff | 9.2.0, 0.17.8 | MIT | Development only |
+
+## Data
+
+| Dataset | Terms | How it is used |
+|---|---|---|
+| [Mip-NeRF 360](https://jonbarron.info/mipnerf360/) | No licence stated on the project page | Metrics only. Images and scenes made from them are never redistributed |
 
 ## Deliberately not used
 
