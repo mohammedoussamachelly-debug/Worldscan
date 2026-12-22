@@ -1,0 +1,45 @@
+# Private notes (plan, interview prep)
+private/
+
+# Data, models and generated scenes
+data/
+scenes/
+runs/
+*.ply
+*.wsplat
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.npz
+*.mp4
+*.mov
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,9 @@
+# Store text with LF everywhere, so Windows, Colab and CI see the same bytes.
+* text=auto eol=lf
+
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.webp binary
+*.ply  binary
