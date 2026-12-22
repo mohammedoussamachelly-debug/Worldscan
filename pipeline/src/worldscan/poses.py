@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import shutil
 from dataclasses import asdict, dataclass
@@ -15,7 +17,7 @@ import torch
 from worldscan.cameras import Camera
 from worldscan.dataset import save_cameras
 from worldscan.errors import WorldScanError
-from worldscan.scene_folder import SceneFolder
+from worldscan.scene_folder import SceneFolder, write_json
 
 _IMAGE_TYPES = {".jpg", ".jpeg", ".png"}
 
@@ -25,6 +27,9 @@ class PoseSettings:
     neighbours: int = 10  # each frame is matched with this many following frames
     loop_every: int = 5  # every 5th frame is matched with all the others of this kind
     max_features: int = 8192
+    solver_threads: int = 4  # limits memory above 100 images; COLMAP decides below that
+    matching_threads: int = 8  # each needs up to about 256 MB for 8192 features
+    extraction_threads: int = 4  # each needs up to about 1 GB of memory for a 1600-pixel image
     min_inliers: int = 15  # matching points for two images to count as overlapping
     min_registered: float = 0.7  # share of the frames that must get a camera
     exhaustive: bool = False  # for unordered photos
@@ -43,11 +48,20 @@ def image_pairs(names: list[str], settings: PoseSettings) -> list[tuple[str, str
     return [(names[i], names[j]) for i, j in sorted(pairs)]
 
 
+def _fingerprint(images: Path, names: list[str], settings: PoseSettings) -> str:
+    """Identify the matching work: same photos and same settings give the same value."""
+    photos = [(n, (images / n).stat().st_size, (images / n).stat().st_mtime_ns) for n in names]
+    options = (settings.neighbours, settings.loop_every, settings.max_features,
+               settings.exhaustive, settings.seed)  # fmt: skip
+    return hashlib.sha256(json.dumps([photos, options]).encode()).hexdigest()
+
+
 def _match(database: Path, images: Path, names: list[str], settings: PoseSettings) -> int:
     """Find and match features. Returns the number of image pairs that really overlap."""
     pycolmap.set_random_seed(settings.seed)
     extraction = pycolmap.FeatureExtractionOptions()
     extraction.sift.max_num_features = settings.max_features
+    extraction.num_threads = min(settings.extraction_threads, os.cpu_count() or 1)
     # One phone and one zoom level: sharing one camera makes the estimate much more stable.
     pycolmap.extract_features(
         database, images, names, camera_mode=pycolmap.CameraMode.SINGLE,
@@ -59,7 +73,9 @@ def _match(database: Path, images: Path, names: list[str], settings: PoseSetting
     )
     pairing = pycolmap.ImportedPairingOptions()
     pairing.match_list_path = pair_list
-    pycolmap.match_image_pairs(database, pairing_options=pairing)
+    matching = pycolmap.FeatureMatchingOptions()
+    matching.num_threads = min(settings.matching_threads, os.cpu_count() or 1)
+    pycolmap.match_image_pairs(database, matching_options=matching, pairing_options=pairing)
     with pycolmap.Database.open(database) as opened:
         _, inliers = opened.read_two_view_geometry_num_inliers()
     return sum(count >= settings.min_inliers for count in inliers)
@@ -104,11 +120,18 @@ def run(scene: SceneFolder, images: Path | None = None, settings: PoseSettings |
     if any(" " in name for name in names):
         raise WorldScanError("Image names must not contain spaces.")
 
-    if scene.colmap.exists():
-        shutil.rmtree(scene.colmap)
-    sparse = scene.colmap / "sparse"
-    sparse.mkdir(parents=True)
-    pairs = _match(scene.colmap / "database.db", images, names, settings)
+    database, sparse = scene.colmap / "database.db", scene.colmap / "sparse"
+    done, fingerprint = scene.colmap / "matching.json", _fingerprint(images, names, settings)
+    finished = json.loads(done.read_text()) if done.exists() else {}
+    if finished.get("fingerprint") == fingerprint and database.exists():
+        pairs = finished["pairs"]  # an earlier run stopped later: keep its slowest part
+        shutil.rmtree(sparse, ignore_errors=True)
+    else:
+        shutil.rmtree(scene.colmap, ignore_errors=True)
+        scene.colmap.mkdir(parents=True)
+        pairs = _match(database, images, names, settings)
+        write_json(done, {"fingerprint": fingerprint, "pairs": pairs})
+    sparse.mkdir()
     advice = (
         "Film again: move slowly, overlap the views, keep textured objects in the "
         "frame, and avoid pointing at bare walls, mirrors or windows."
@@ -119,7 +142,14 @@ def run(scene: SceneFolder, images: Path | None = None, settings: PoseSettings |
         )
     options = pycolmap.IncrementalPipelineOptions()
     options.random_seed = settings.seed
-    models = pycolmap.incremental_mapping(scene.colmap / "database.db", images, sparse, options)
+    options.num_threads = settings.solver_threads if len(names) > 100 else -1
+    try:
+        models = pycolmap.incremental_mapping(database, images, sparse, options)
+    except MemoryError:
+        raise WorldScanError(
+            "Not enough memory to solve the cameras. Close other programs, make sure Windows "
+            "has a page file, and run the same command again: the matching is kept."
+        ) from None
     best = max(models, key=lambda i: models[i].num_reg_images(), default=None)
     registered = models[best].num_reg_images() if best is not None else 0
     if registered < settings.min_registered * len(names):

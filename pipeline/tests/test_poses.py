@@ -52,6 +52,28 @@ def test_cameras_of_a_known_room_are_recovered(tmp_path):
     assert not set(data.test_indices) & set(data.train_indices)
 
 
+def test_finished_matching_is_reused_only_for_the_same_input(tmp_path, monkeypatch):
+    for i in range(4):
+        cv2.imwrite(str(tmp_path / f"{i}.jpg"), np.zeros((8, 8, 3), np.uint8))
+    calls = []
+
+    def match(database, *_):
+        calls.append(database)
+        database.touch()
+        return 6
+
+    def out_of_memory(*_):
+        raise MemoryError
+
+    monkeypatch.setattr(poses, "_match", match)
+    monkeypatch.setattr(poses.pycolmap, "incremental_mapping", out_of_memory)
+    scene = SceneFolder(tmp_path / "scene")
+    for settings, expected in ((PoseSettings(), 1), (PoseSettings(), 1), (PoseSettings(seed=1), 2)):
+        with pytest.raises(WorldScanError, match="matching is kept"):
+            poses.run(scene, tmp_path, settings)
+        assert len(calls) == expected
+
+
 def test_images_without_overlap_give_a_clear_error(tmp_path):
     rng = np.random.default_rng(0)
     for i in range(6):
