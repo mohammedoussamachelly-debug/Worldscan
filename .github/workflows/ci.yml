@@ -30,5 +30,7 @@ jobs:
         run: |
           ruff check --config pipeline/pyproject.toml pipeline benchmarks
           ruff format --check --config pipeline/pyproject.toml pipeline benchmarks
+      - name: Check that the result tables match the measurements
+        run: python benchmarks/make_tables.py --check
       - name: Test
         run: pytest pipeline
