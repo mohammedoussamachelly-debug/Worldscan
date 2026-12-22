@@ -81,14 +81,14 @@ def test_full_run_from_files(data, tmp_path, monkeypatch):
     monkeypatch.setattr(evaluate, "gsplat_available", lambda: False)
     scene = SceneFolder(tmp_path)
     dataset.save(scene.dataset, data)
-    settings = replace(SETTINGS, steps=20, checkpoint_every=10)
+    settings = replace(SETTINGS, steps=20, log_every=10, checkpoint_every=15)
     with pytest.raises(WorldScanError, match="Colab"):
         train.run(scene, settings)
     lines = []
     train.run(scene, settings, allow_cpu=True, log=lines.append)
-    assert len(lines) == 2 and lines[1].startswith("step 20/20")
+    assert [line.split()[1] for line in lines] == ["10/20", "15/20", "20/20"]
     train.run(scene, settings, allow_cpu=True, log=lines.append)
-    assert "Resumed at step 20" in lines[2]
+    assert "Resumed at step 20" in lines[3]
     assert len(read_ply(scene.ply)) == 600
     result = evaluate.run(scene, with_lpips=False)
     assert result["test_images"] == 2 and 10 < result["psnr"] < 60

@@ -49,13 +49,16 @@ class TrainSettings:
     lr_quats: float = 1e-3
     lr_sh0: float = 2.5e-3
     lr_sh_rest: float = 2.5e-3 / 20
-    checkpoint_every: int = 1000
+    log_every: int = 500
+    checkpoint_every: int = 5000  # one checkpoint is about 0.7 GB per million Gaussians
     seed: int = 0
 
 
 # "small" aims at a 6 GB GPU. Whether it fits is decided by a measurement, not here.
 PRESETS = {
-    "small": TrainSettings(steps=15_000, max_gaussians=300_000, max_side=960, sh_degree=2),
+    "small": TrainSettings(
+        steps=15_000, max_gaussians=300_000, max_side=960, sh_degree=2, checkpoint_every=2500
+    ),
     "standard": TrainSettings(),
 }
 
@@ -246,21 +249,21 @@ def run(
         torch.cuda.reset_peak_memory_stats()
 
     while trainer.step < settings.steps:
-        start, stop = time.perf_counter(), min(
-            settings.steps, (trainer.step // settings.checkpoint_every + 1)
-            * settings.checkpoint_every,
-        )  # fmt: skip
-        total, count = 0.0, stop - trainer.step
-        while trainer.step < stop:
+        start, first, total = time.perf_counter(), trainer.step, 0.0
+        while True:
             total += trainer.train_step()
+            save = trainer.step % settings.checkpoint_every == 0 or trainer.step == settings.steps
+            if save or trainer.step % settings.log_every == 0:
+                break
         if use_gsplat:
             torch.cuda.synchronize()
         trainer.seconds += time.perf_counter() - start  # excludes writing the checkpoint
-        save_checkpoint(checkpoint, trainer)
         log(
-            f"step {trainer.step}/{settings.steps}  loss {total / count:.4f}  "
+            f"step {trainer.step}/{settings.steps}  loss {total / (trainer.step - first):.4f}  "
             f"{len(trainer.parameters['means']):,} Gaussians  {trainer.seconds / 60:.1f} min"
         )
+        if save:
+            save_checkpoint(checkpoint, trainer)
 
     gaussians = trainer.gaussians()
     write_ply(scene.ply, gaussians)
