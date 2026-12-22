@@ -1,7 +1,21 @@
 # Benchmarks
 
-No result has been published yet. Tables here will be generated from the JSON
-files in `results/`, which the evaluation commands write.
+## Reconstruction
+
+<!-- results:start -->
+| Scene | Preset | Test size | PSNR (dB) | SSIM | LPIPS (VGG) | Gaussians | Training | Peak memory | `.ply` | GPU | Commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| room | small | 960x640 | 31.84 | 0.945 | 0.189 | 300,000 | 7.2 min | 0.34 GiB | 49 MB | Tesla T4 | `f06c72c` |
+| room | standard | 1556x1037 | 32.78 | 0.946 | 0.214 | 1,000,000 | 53.4 min | 1.33 GiB | 248 MB | Tesla T4 | `f06c72c` |
+<!-- results:end -->
+
+One run of each preset on free Colab. `make_tables.py` writes this table from the
+reports in `results/`, and CI checks that they agree.
+
+- The presets are tested at different image sizes, so their scores, LPIPS in
+  particular, must not be compared with each other.
+- Peak memory is what PyTorch allocated for tensors. The GPU needs more than this
+  in total, so it does not prove that a preset fits on a smaller GPU.
 
 ## Reproduce the reconstruction benchmark
 
