@@ -5,8 +5,8 @@ import subprocess
 import cv2
 import numpy as np
 import pytest
-import textured_room
 
+import textured_room
 from worldscan import frames
 from worldscan.errors import WorldScanError
 from worldscan.frames import FrameSettings, select

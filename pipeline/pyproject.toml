@@ -15,10 +15,15 @@ dependencies = [
     "opencv-python-headless>=5.1",
     "scipy>=1.16",
     "torch>=2.11",
+    "typer>=0.15",
 ]
+
+[project.scripts]
+worldscan = "worldscan.cli:main"
 
 [project.optional-dependencies]
 poses = ["pycolmap==4.2.1"]
+lpips = ["lpips==0.1.4"]
 dev = ["pytest==9.2.0", "ruff==0.17.8"]
 
 [tool.hatch.build.targets.wheel]
@@ -35,3 +40,6 @@ target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "NPY", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["worldscan", "textured_room"]

@@ -1,8 +1,8 @@
 import cv2
 import numpy as np
 import pytest
-import textured_room
 
+import textured_room
 from worldscan import dataset, poses
 from worldscan.errors import WorldScanError
 from worldscan.poses import PoseSettings, image_pairs
