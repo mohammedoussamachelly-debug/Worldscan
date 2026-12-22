@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "worldscan"
+version = "0.1.0.dev0"
+description = "Turn a phone video of a room into a 3D Gaussian Splatting scene"
+license = "Apache-2.0"
+requires-python = ">=3.13"
+# Lower bounds follow the packages preinstalled on Colab, so that installing
+# WorldScan there never replaces its PyTorch or numpy.
+dependencies = [
+    "numpy>=2.1",
+    "torch>=2.11",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "ruff==0.17.8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/worldscan"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "NPY", "RUF"]
