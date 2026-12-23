@@ -45,7 +45,9 @@ def frames_command(video: Path, out: Out, max_frames: int = 240) -> None:
 def poses_command(
     scene: Scene,
     images: Annotated[Path | None, typer.Option(help="Use this folder of photos.")] = None,
-    exhaustive: Annotated[bool, typer.Option(help="Match all pairs (unordered photos).")] = False,
+    exhaustive: Annotated[
+        bool, typer.Option(help="Match all pairs from the start (unordered photos).")
+    ] = False,
 ) -> None:
     """Estimate the camera of each frame with COLMAP."""
     from worldscan import poses

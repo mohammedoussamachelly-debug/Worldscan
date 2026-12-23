@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 import shutil
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from itertools import combinations
 from pathlib import Path
 
@@ -22,6 +22,10 @@ from worldscan.scene_folder import SceneFolder, write_json
 _IMAGE_TYPES = {".jpg", ".jpeg", ".png"}
 
 
+class TooFewCameras(WorldScanError):
+    """The images could not be connected. Matching more pairs may still help."""
+
+
 @dataclass(frozen=True)
 class PoseSettings:
     neighbours: int = 10  # each frame is matched with this many following frames
@@ -32,7 +36,7 @@ class PoseSettings:
     extraction_threads: int = 4  # each needs up to about 1 GB of memory for a 1600-pixel image
     min_inliers: int = 15  # matching points for two images to count as overlapping
     min_registered: float = 0.7  # share of the frames that must get a camera
-    exhaustive: bool = False  # for unordered photos
+    exhaustive: bool = False  # match all pairs: slower, also used when the default fails
     seed: int = 0
 
 
@@ -109,7 +113,22 @@ def _export(sparse: Path, images: Path, out: Path) -> None:
     shutil.rmtree(undistorted)
 
 
-def run(scene: SceneFolder, images: Path | None = None, settings: PoseSettings | None = None):
+def _finished_matching(scene: SceneFolder, fingerprint: str) -> dict | None:
+    done = scene.colmap / "matching.json"
+    if not done.exists() or not (scene.colmap / "database.db").exists():
+        return None
+    finished = json.loads(done.read_text())
+    return finished if finished.get("fingerprint") == fingerprint else None
+
+
+def run(
+    scene: SceneFolder,
+    images: Path | None = None,
+    settings: PoseSettings | None = None,
+    *,
+    log=print,
+) -> dict:
+    """Estimate the cameras. If too few are found, try once more with all image pairs."""
     settings = settings or PoseSettings()
     images = images or scene.require(scene.frames, "frames")
     if not images.is_dir():
@@ -120,24 +139,37 @@ def run(scene: SceneFolder, images: Path | None = None, settings: PoseSettings |
     if any(" " in name for name in names):
         raise WorldScanError("Image names must not contain spaces.")
 
+    everything = replace(settings, exhaustive=True)
+    if len(image_pairs(names, settings)) == len(image_pairs(names, everything)):
+        return _solve(scene, images, names, settings)
+    if _finished_matching(scene, _fingerprint(images, names, everything)):
+        return _solve(scene, images, names, everything)  # continue an interrupted second try
+    try:
+        return _solve(scene, images, names, settings)
+    except TooFewCameras as error:
+        log(f"{str(error).split('. ')[0]}. Trying again with all image pairs, which is slower.")
+        return _solve(scene, images, names, everything)
+
+
+def _solve(scene: SceneFolder, images: Path, names: list[str], settings: PoseSettings) -> dict:
     database, sparse = scene.colmap / "database.db", scene.colmap / "sparse"
-    done, fingerprint = scene.colmap / "matching.json", _fingerprint(images, names, settings)
-    finished = json.loads(done.read_text()) if done.exists() else {}
-    if finished.get("fingerprint") == fingerprint and database.exists():
+    fingerprint = _fingerprint(images, names, settings)
+    finished = _finished_matching(scene, fingerprint)
+    if finished:
         pairs = finished["pairs"]  # an earlier run stopped later: keep its slowest part
         shutil.rmtree(sparse, ignore_errors=True)
     else:
         shutil.rmtree(scene.colmap, ignore_errors=True)
         scene.colmap.mkdir(parents=True)
         pairs = _match(database, images, names, settings)
-        write_json(done, {"fingerprint": fingerprint, "pairs": pairs})
+        write_json(scene.colmap / "matching.json", {"fingerprint": fingerprint, "pairs": pairs})
     sparse.mkdir()
     advice = (
         "Film again: move slowly, overlap the views, keep textured objects in the "
         "frame, and avoid pointing at bare walls, mirrors or windows."
     )
     if pairs < len(names) - 1:
-        raise WorldScanError(
+        raise TooFewCameras(
             f"Too few matches: only {pairs} image pairs overlap for {len(names)} images. {advice}"
         )
     options = pycolmap.IncrementalPipelineOptions()
@@ -153,7 +185,7 @@ def run(scene: SceneFolder, images: Path | None = None, settings: PoseSettings |
     best = max(models, key=lambda i: models[i].num_reg_images(), default=None)
     registered = models[best].num_reg_images() if best is not None else 0
     if registered < settings.min_registered * len(names):
-        raise WorldScanError(
+        raise TooFewCameras(
             f"Cameras were found for only {registered} of {len(names)} images "
             f"({registered / len(names):.0%}, minimum {settings.min_registered:.0%}). {advice}"
         )

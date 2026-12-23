@@ -34,7 +34,8 @@ the video and cut into equal steps. The sharpest frame of each step is kept.
 
 **Loops are closed without extra downloads.** Every frame is matched with its next
 10, and every 5th frame with all the other 5th frames, so a place seen again at
-the end of the video is recognised.
+the end of the video is recognised. If fewer than 70% of the frames get a camera, all
+pairs are matched instead, which is slower but connects more difficult videos.
 
 **Memory is bounded.** The MCMC strategy moves useless Gaussians to better places
 and never exceeds a fixed count.

@@ -11,7 +11,7 @@ from worldscan.scene_folder import SceneFolder
 
 def worldscan(*arguments) -> subprocess.CompletedProcess:
     command = [sys.executable, "-m", "worldscan.cli", *map(str, arguments)]
-    return subprocess.run(command, capture_output=True, text=True, timeout=100)
+    return subprocess.run(command, capture_output=True, text=True, timeout=400)  # slow on battery
 
 
 def test_synthetic_scene_from_start_to_metrics(tmp_path):

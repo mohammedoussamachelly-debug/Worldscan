@@ -74,6 +74,41 @@ def test_finished_matching_is_reused_only_for_the_same_input(tmp_path, monkeypat
         assert len(calls) == expected
 
 
+@pytest.mark.parametrize("found_at_last", [18, 5])
+def test_all_pairs_are_tried_when_too_few_cameras_are_found(tmp_path, monkeypatch, found_at_last):
+    for i in range(20):
+        cv2.imwrite(str(tmp_path / f"{i:02d}.jpg"), np.zeros((8, 8, 3), np.uint8))
+    tried, messages = [], []
+
+    class Model:
+        def num_reg_images(self):
+            return found_at_last if tried[-1] else 4
+
+        def num_points3D(self):
+            return 100
+
+        def compute_mean_reprojection_error(self):
+            return 0.5
+
+    def match(database, _images, _names, settings):
+        tried.append(settings.exhaustive)
+        database.touch()
+        return 100
+
+    monkeypatch.setattr(poses, "_match", match)
+    monkeypatch.setattr(poses, "_export", lambda *_: None)
+    monkeypatch.setattr(poses.pycolmap, "incremental_mapping", lambda *_: {0: Model()})
+    scene = SceneFolder(tmp_path / "scene")
+    if found_at_last == 18:
+        assert poses.run(scene, tmp_path, log=messages.append)["registered"] == 18
+        assert scene.manifest()["steps"]["poses"]["settings"]["exhaustive"] is True
+    else:
+        with pytest.raises(WorldScanError, match="5 of 20"):
+            poses.run(scene, tmp_path, log=messages.append)
+    assert tried == [False, True]
+    assert len(messages) == 1 and "4 of 20" in messages[0]
+
+
 def test_images_without_overlap_give_a_clear_error(tmp_path):
     rng = np.random.default_rng(0)
     for i in range(6):
