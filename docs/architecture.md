@@ -1,6 +1,6 @@
 # Architecture
 
-Status: stage 2 (viewer). Search and the web app do not exist yet.
+Status: stage 3 (text search). Compression and the web app do not exist yet.
 
 ```
 video.mp4
@@ -16,6 +16,14 @@ scene.ply
    |  evaluate   PSNR, SSIM, LPIPS on images held out         GPU (Colab)
    v
 metrics.json
+
+dataset/ + scene.ply
+   |  index      SAM 2 regions, OpenCLIP features, lifting     GPU (6 GB is enough)
+   v
+index.npz        a feature and the best camera for each Gaussian
+   |  view       local server: text to matches                CPU
+   v
+browser          highlight and fly to the object
 ```
 
 ## Main ideas
@@ -62,6 +70,28 @@ an 8-bit step; the tests also blend with 32-bit floats to show that the rest agr
 On Windows, Chromium browsers ignore a page's request for the faster GPU. The viewer shows
 the GPU it runs on. To change it, set the browser to "High performance" in the Windows
 graphics settings.
+
+## Text search
+
+**Lifting needs no training.** SAM 2 cuts each training image into regions, and OpenCLIP
+describes each region: alone on grey, averaged with a wider crop. The feature of a Gaussian
+is the average over the regions it is seen in, weighted by how much it contributes to each
+pixel. `lift.py` computes these weights as a list of (pixel, Gaussian) pairs sorted by
+depth, and a test checks that they rebuild the image of the reference renderer.
+
+**Features are small.** The 512 numbers of OpenCLIP are projected on the 64 directions that
+matter most in the scene. The text is projected in the same way.
+
+**The score is relative to the scene.** CLIP finds some similarity between any text and any
+image. The score is the similarity of a Gaussian minus the average of the scene. If the best
+200 Gaussians do not stand out enough, the answer is "not found".
+
+**Objects are clusters.** The chosen Gaussians are grouped by position, and each group is one
+match. While indexing, each Gaussian remembers the camera that shows it most; these vote for
+the place to look from.
+
+**The server is local.** `worldscan view` listens on 127.0.0.1 only. The browser gets one bit
+per Gaussian to highlight, and the shader darkens the rest.
 
 ## Conventions
 
