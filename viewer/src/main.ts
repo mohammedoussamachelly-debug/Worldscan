@@ -90,6 +90,17 @@ window.addEventListener("drop", (event) => {
 });
 
 function start({ device }: { device: GPUDevice }): void {
+  const limit = device.limits.maxTextureDimension2D;
+  const pixels = (size: number) => Math.min(limit, Math.max(1, Math.round(size * devicePixelRatio)));
+  const resize = () => {
+    const [width, height] = [pixels(canvas.clientWidth), pixels(canvas.clientHeight)];
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      dirty = true;
+    }
+  };
+  resize();
   const context = canvas.getContext("webgpu")!;
   context.configure({ device, format: navigator.gpu.getPreferredCanvasFormat() });
   void device.lost.then((info) => {
@@ -97,14 +108,7 @@ function start({ device }: { device: GPUDevice }): void {
     if (info.reason !== "destroyed") say("The GPU stopped responding. Reload the page.");
   });
 
-  new ResizeObserver(() => {
-    const limit = device.limits.maxTextureDimension2D;
-    const pixels = (size: number) =>
-      Math.min(limit, Math.max(1, Math.round(size * devicePixelRatio)));
-    canvas.width = pixels(canvas.clientWidth);
-    canvas.height = pixels(canvas.clientHeight);
-    dirty = true;
-  }).observe(canvas);
+  new ResizeObserver(resize).observe(canvas);
 
   let last = performance.now();
   const frame = (now: number) => {
