@@ -57,11 +57,14 @@ test("a scene can be opened and walked through", async ({ page }) => {
   await expect(page.locator("#welcome")).toBeHidden({ timeout: 30_000 });
   await expect(page.locator("#stats")).toContainText("1,200 Gaussians");
   const canvas = page.locator("canvas");
-  const before = await canvas.screenshot();
-  await page.keyboard.down("KeyW");
-  await page.waitForTimeout(500);
-  await page.keyboard.up("KeyW");
-  expect((await canvas.screenshot()).equals(before)).toBe(false);
+  // SwiftShader supports the offscreen GPU checks, but cannot present the WebGPU canvas.
+  if (process.env.SOFTWARE_GPU !== "1") {
+    const before = await canvas.screenshot();
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(500);
+    await page.keyboard.up("KeyW");
+    expect((await canvas.screenshot()).equals(before)).toBe(false);
+  }
 });
 
 test("a wrong file gives a clear message", async ({ page }) => {
