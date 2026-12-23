@@ -5,17 +5,30 @@ through it in the browser, and search it with text ("red chair").
 
 > **Status: early development.** Reconstruction works on a public benchmark scene
 > and on two videos: a sample phone video and a low-resolution video of a room
-> ([measured results](benchmarks/README.md)). There is no viewer yet.
+> ([measured results](benchmarks/README.md)). The browser viewer opens these scenes;
+> its speed has not been measured on a large scene yet.
 
 ## Roadmap
 
 | Stage | Goal | Status |
 |---|---|---|
 | 1 | Phone video to 3D scene (COLMAP, gsplat) | In progress |
-| 2 | WebGPU viewer written from scratch | Not started |
+| 2 | WebGPU viewer written from scratch | In progress |
 | 3 | Text search (SAM 2, OpenCLIP) | Not started |
 | 4 | Scene compression and streaming | Not started |
 | 5 | Web app, demo and documentation | Not started |
+
+## Walk through a scene
+
+```
+cd viewer
+npm install
+npm run dev
+```
+
+Open the address it prints and drop a `scene.ply` on the page, together with the
+`dataset/cameras.json` of its scene folder to start where the video started. Files are
+read by the browser and are not uploaded.
 
 ## Licence
 
