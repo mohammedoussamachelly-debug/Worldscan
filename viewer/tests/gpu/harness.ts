@@ -2,7 +2,7 @@
 import { type ImageFormat, openDevice, Renderer } from "../../src/gpu/renderer";
 import { RadixSorter } from "../../src/gpu/sort";
 import { parsePly } from "../../src/ply";
-import { type CameraEntry, type View, viewFromEntry } from "../../src/view";
+import { type CameraEntry, lens, type View, viewFromEntry } from "../../src/view";
 
 const { device, name } = await openDevice();
 const errors: string[] = [];
@@ -64,11 +64,8 @@ async function compare(folder: string, index: number, format: ImageFormat) {
 async function benchmark(url: string, cameras: CameraEntry[], width: number, height: number, frames: number) {
   const { renderer, count } = await load(url);
   const samples: { project: number; sort: number; draw: number }[] = [];
-  const views: View[] = cameras.map((entry) => {
-    const scale = Math.max(width / entry.width, height / entry.height);
-    const focal = entry.fx * scale;
-    return { ...viewFromEntry(entry), fx: focal, fy: focal, cx: width / 2, cy: height / 2, width, height };
-  });
+  // The path of the video, seen through the lens of the viewer.
+  const views: View[] = cameras.map((c) => ({ ...viewFromEntry(c), ...lens(width, height) }));
   let visible = 0;
   // An idle laptop GPU runs at a low clock speed: keep it busy until it has sped up.
   const warm = performance.now() + 3000;

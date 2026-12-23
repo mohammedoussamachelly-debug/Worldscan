@@ -3,9 +3,12 @@
  *
  *   SCENE_PLY=scene.ply CAMERAS=cameras.json npm run bench
  *
+ * With REPORT=file.json, the result is also saved, for benchmarks/make_tables.py. SCENE_NAME
+ * names the scene in it.
+ *
  * Times come from the GPU's own clock, so the refresh rate of the screen does not limit them.
  */
-import { createReadStream, readFileSync, statSync } from "node:fs";
+import { createReadStream, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test } from "@playwright/test";
@@ -38,6 +41,8 @@ test("benchmark", async ({ page, browser }) => {
   const parts = ["project", "sort", "draw"] as const;
   const totals = samples.map((s) => s.project + s.sort + s.draw);
   const report = {
+    scene: process.env.SCENE_NAME ?? "unnamed",
+    measured_at: new Date().toISOString(),
     gpu: await page.evaluate(() => window.harness.name),
     browser: `${browser.browserType().name()} ${browser.version()}`,
     resolution: [WIDTH, HEIGHT],
@@ -48,5 +53,7 @@ test("benchmark", async ({ page, browser }) => {
     median_ms: Object.fromEntries(parts.map((p) => [p, at(samples.map((s) => s[p]), 0.5)])),
     total_ms: { median: at(totals, 0.5), p95: at(totals, 0.95) },
   };
+  if (process.env.REPORT)
+    writeFileSync(process.env.REPORT, `${JSON.stringify(report, null, 2)}\n`);
   console.log(`===== VIEWER BENCHMARK =====\n${JSON.stringify(report, null, 2)}`);
 });

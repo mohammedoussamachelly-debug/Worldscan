@@ -53,6 +53,14 @@ export function viewFromEntry(entry: CameraEntry): View {
   return { rows, position, fx, fy, cx, cy, width, height };
 }
 
+const FIELD_OF_VIEW = 65; // degrees, along the longer side of the window
+
+/** The lens of the viewer, for a window of this size. */
+export function lens(width: number, height: number): Omit<View, "rows" | "position"> {
+  const focal = (0.5 * Math.max(width, height)) / Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
+  return { fx: focal, fy: focal, cx: width / 2, cy: height / 2, width, height };
+}
+
 const STEEPEST = Math.cos((3 * Math.PI) / 180);
 
 /** A person walking through the scene: a position, a direction, and which way is up. */
@@ -91,18 +99,9 @@ export class Walker {
     this.up = normalise([-down[0], -down[1], -down[2]]);
   }
 
-  view(width: number, height: number, fieldOfView = 65): View {
+  view(width: number, height: number): View {
     const right = this.right;
-    const focal = (0.5 * Math.max(width, height)) / Math.tan((fieldOfView * Math.PI) / 360);
-    return {
-      rows: [right, cross(this.forward, right), this.forward],
-      position: this.position,
-      fx: focal,
-      fy: focal,
-      cx: width / 2,
-      cy: height / 2,
-      width,
-      height,
-    };
+    const rows: View["rows"] = [right, cross(this.forward, right), this.forward];
+    return { rows, position: this.position, ...lens(width, height) };
   }
 }
