@@ -15,6 +15,7 @@ struct Camera {
   centre: vec2f,
   size: vec2f,
   coefficients: u32,
+  highlighting: u32, // 1 while search results are shown
 }
 struct Projected {
   centre: vec2f, // pixels
@@ -31,6 +32,7 @@ struct Projected {
 @group(0) @binding(5) var<storage, read_write> values: array<u32>;
 // vertex count, instance count, first vertex, first instance
 @group(0) @binding(6) var<storage, read_write> drawArguments: array<atomic<u32>, 4>;
+@group(0) @binding(7) var<storage, read> highlight: array<u32>; // one bit per Gaussian
 
 fn coefficient(first: u32, k: u32) -> vec3f {
   let at = k * 3u;
@@ -109,7 +111,12 @@ fn project(@builtin(global_invocation_id) id: vec3u) {
   let extent = reach * sqrt(vec2f(xx, yy));
   if (any(centre + extent < vec2f(0.0)) || any(centre - extent > camera.size)) { return; }
 
-  let colour = colourSeenFrom(i, normalize(mean - camera.position));
+  var colour = colourSeenFrom(i, normalize(mean - camera.position));
+  if (camera.highlighting == 1u) {
+    let grey = vec3f(dot(colour, vec3f(0.2126, 0.7152, 0.0722)));
+    let found = ((highlight[i / 32u] >> (i % 32u)) & 1u) == 1u;
+    colour = select(0.3 * mix(grey, colour, 0.25), mix(colour, vec3f(1.0, 0.62, 0.1), 0.25), found);
+  }
   projected[i] = Projected(centre, direction * major, vec2f(-direction.y, direction.x) * minor,
     vec2u(pack2x16float(colour.rg), pack2x16float(vec2f(colour.b, opacity))));
   // Positive floats sort like integers. Inverted, so that the farthest is drawn first.

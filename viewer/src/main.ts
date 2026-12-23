@@ -2,7 +2,8 @@ import { Controls } from "./controls";
 import { openDevice, Renderer } from "./gpu/renderer";
 import type { LoaderReply } from "./loader.worker";
 import { type Scene, SceneError } from "./ply";
-import { type CameraEntry, Walker } from "./view";
+import { type Answer, search, servedScene } from "./search";
+import { type CameraEntry, flight, viewFromEntry, Walker } from "./view";
 
 const find = <T extends Element>(selector: string) => document.querySelector<T>(selector)!;
 const canvas = find<HTMLCanvasElement>("canvas");
@@ -13,13 +14,16 @@ const walker = new Walker();
 const controls = new Controls(canvas, walker);
 let current: { renderer: Renderer; label: string } | undefined;
 let dirty = true;
+let cameras: CameraEntry[] = [];
+let flying: { path: ReturnType<typeof flight>; start: number } | undefined;
+const FLIGHT_MS = 1400;
 
 function say(text: string): void {
   message.textContent = text;
   welcome.hidden = false;
 }
 
-function parse(file: File): Promise<Scene> {
+function parse(file: Blob): Promise<Scene> {
   const worker = new Worker(new URL("./loader.worker.ts", import.meta.url), { type: "module" });
   return new Promise<Scene>((resolve, reject) => {
     worker.onmessage = ({ data }: MessageEvent<LoaderReply>) =>
@@ -41,14 +45,14 @@ async function readCameras(file: File): Promise<CameraEntry[]> {
 const ready = openDevice();
 let loading = false;
 
-async function open(files: File[]): Promise<void> {
+async function open(files: File[], canSearch = false): Promise<void> {
   const ply = files.find((f) => /\.ply$/i.test(f.name));
   const json = files.find((f) => /\.json$/i.test(f.name));
   if (loading || (!ply && !json)) return;
   loading = true;
   try {
     const { device, name } = await ready;
-    const cameras = json && (await readCameras(json));
+    const entries = json && (await readCameras(json));
     if (ply) {
       say(`Opening ${ply.name}…`);
       const scene = await parse(ply);
@@ -59,8 +63,10 @@ async function open(files: File[]): Promise<void> {
       current = { renderer, label: `${scene.count.toLocaleString("en")} Gaussians · ${name}` };
       controls.speed = scene.radius * 0.4;
       Object.assign(walker, new Walker());
+      find<HTMLElement>("#search").hidden = !canSearch;
+      show(undefined);
     }
-    if (cameras) walker.startFrom(cameras);
+    if (entries) walker.startFrom((cameras = entries));
     dirty = true;
     if (!current) return say("Now add the scene.ply file.");
     welcome.hidden = true;
@@ -72,6 +78,56 @@ async function open(files: File[]): Promise<void> {
     loading = false;
   }
 }
+
+let answer: Answer | undefined;
+let shown = 0;
+let asking = new AbortController();
+const query = find<HTMLInputElement>("#query");
+const found = find<HTMLOutputElement>("#found");
+const next = find<HTMLButtonElement>("#next");
+
+/** Highlight an answer and fly to its first match, or go back to the normal colours. */
+function show(result: Answer | undefined): void {
+  answer = result;
+  current?.renderer.highlight(result?.matches.length ? result.highlight : undefined);
+  found.value = result && !result.matches.length ? `No “${result.query}” found here.` : "";
+  next.hidden = (result?.matches.length ?? 0) < 2;
+  dirty = true;
+  if (result?.matches.length) flyTo(0);
+}
+
+function flyTo(index: number): void {
+  const match = answer!.matches[index]!;
+  shown = index;
+  if (answer!.matches.length > 1) found.value = `${index + 1} of ${answer!.matches.length}`;
+  const position = viewFromEntry(cameras[match.camera]!).position;
+  flying = { path: flight(walker, position, match.centre), start: performance.now() };
+}
+
+find("#search").addEventListener("submit", (event) => {
+  event.preventDefault();
+  asking.abort();
+  asking = new AbortController();
+  const { signal } = asking;
+  const text = query.value.trim();
+  if (!text) return show(undefined);
+  found.value = "Searching…";
+  search(text, signal).then(show, (error: Error) => {
+    if (!signal.aborted) found.value = error.message;
+  });
+});
+next.addEventListener("click", () => flyTo((shown + 1) % answer!.matches.length));
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    asking.abort();
+    query.value = "";
+    show(undefined);
+    canvas.focus();
+  } else if (event.key === "/" && document.activeElement !== query) {
+    event.preventDefault();
+    query.focus();
+  }
+});
 
 const input = find<HTMLInputElement>("#files");
 input.addEventListener("change", () => {
@@ -110,6 +166,13 @@ function start({ device }: { device: GPUDevice }): void {
   const frame = (now: number) => {
     const seconds = Math.min(0.1, (now - last) / 1000);
     last = now;
+    if (flying && controls.active) flying = undefined; // the person takes over
+    if (flying) {
+      const t = (now - flying.start) / FLIGHT_MS;
+      walker.face(...flying.path(Math.max(0, t)));
+      if (t >= 1) flying = undefined;
+      dirty = true;
+    }
     // Nothing is drawn while nothing moves, which saves battery.
     if ((controls.update(seconds) || dirty) && current) {
       dirty = false;
@@ -127,3 +190,21 @@ function start({ device }: { device: GPUDevice }): void {
 }
 
 ready.then(start, (error: Error) => say(error.message));
+
+/** With `worldscan view`, the scene comes from the server and can be searched. */
+async function openServed(): Promise<void> {
+  const served = await servedScene();
+  if (!served) return;
+  say(`Loading ${served.name}…`);
+  try {
+    const files = ["scene.ply", "cameras.json"].map(async (name) => {
+      const reply = await fetch(`api/${name}`);
+      if (!reply.ok) throw new SceneError(`${name} could not be loaded.`);
+      return new File([await reply.blob()], name);
+    });
+    await open(await Promise.all(files), served.search);
+  } catch (error) {
+    say(error instanceof Error ? error.message : String(error));
+  }
+}
+void openServed();

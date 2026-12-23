@@ -51,6 +51,8 @@ export class Renderer {
   private readonly camera: GPUBuffer;
   private readonly size: GPUBuffer;
   private readonly arguments: GPUBuffer;
+  private readonly highlighted: GPUBuffer;
+  private highlighting = false;
   private readonly projectGroup: GPUBindGroup;
   private readonly drawGroup: GPUBindGroup;
   private readonly queries: { set: GPUQuerySet; resolve: GPUBuffer; read: GPUBuffer } | undefined;
@@ -78,6 +80,7 @@ export class Renderer {
     const projected = buffer(data.count * 32, STORAGE);
     this.camera = buffer(this.cameraData.byteLength, UNIFORM | COPY_DST);
     this.size = buffer(16, UNIFORM | COPY_DST);
+    this.highlighted = buffer(Math.ceil(data.count / 32) * 4, STORAGE | COPY_DST);
     this.arguments = buffer(16, STORAGE | INDIRECT | COPY_DST | COPY_SRC);
 
     const group = (pipeline: GPUPipelineBase, buffers: GPUBuffer[]) =>
@@ -88,6 +91,7 @@ export class Renderer {
     const { input, output } = sorter;
     this.projectGroup = group(pipelines.project, [
       this.camera, splats, colours, projected, input.keys, input.values, this.arguments,
+      this.highlighted,
     ]); // prettier-ignore
     this.drawGroup = group(pipelines.draw, [this.size, projected, output.values]);
     if (device.features.has("timestamp-query"))
@@ -151,6 +155,12 @@ export class Renderer {
     return renderer;
   }
 
+  /** Show some Gaussians in colour and the others dark. One bit each; nothing to stop. */
+  highlight(bits?: Uint32Array<ArrayBuffer>): void {
+    this.highlighting = bits !== undefined;
+    if (bits) this.device.queue.writeBuffer(this.highlighted, 0, bits);
+  }
+
   private writeCamera(view: View): void {
     const floats = new Float32Array(this.cameraData);
     const words = new Uint32Array(this.cameraData);
@@ -163,6 +173,7 @@ export class Renderer {
     words[19] = this.scene.count;
     floats.set([view.fx, view.fy, view.cx, view.cy, view.width, view.height], 20);
     words[26] = this.scene.coefficients;
+    words[27] = this.highlighting ? 1 : 0;
     this.device.queue.writeBuffer(this.camera, 0, this.cameraData);
     this.device.queue.writeBuffer(this.size, 0, new Float32Array([view.width, view.height, 0, 0]));
     this.device.queue.writeBuffer(this.arguments, 0, new Uint32Array([4, 0, 0, 0]));
