@@ -71,12 +71,7 @@ def shrink(camera: Camera, image: Tensor, max_side: int) -> tuple[Camera, Tensor
         return camera, image
     width, height = (round(s * max_side / side) for s in (camera.width, camera.height))
     small = cv2.resize(image.numpy(), (width, height), interpolation=cv2.INTER_AREA)
-    sx, sy = width / camera.width, height / camera.height
-    resized = Camera(
-        camera.world_to_camera, camera.fx * sx, camera.fy * sy, camera.cx * sx, camera.cy * sy,
-        width, height, camera.name,
-    )  # fmt: skip
-    return resized, torch.from_numpy(small)
+    return camera.resized(max_side), torch.from_numpy(small)
 
 
 def shrink_dataset(data: Dataset, max_side: int) -> Dataset:

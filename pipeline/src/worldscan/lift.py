@@ -112,30 +112,40 @@ class View(NamedTuple):
     features: Tensor  # [R, D]
 
 
-@torch.no_grad()
-def lift(gaussians: Gaussians, views: Iterable[View]) -> tuple[Tensor, Tensor]:
-    """Returns the average feature [N, D] and the total weight [N] of each Gaussian.
+class Lifted(NamedTuple):
+    features: Tensor  # [N, D] average feature, not normalised
+    weights: Tensor  # [N] total weight; 0 for a Gaussian that no view sees
+    best_view: Tensor  # [N] position of the view that shows the Gaussian most
 
-    The averages are not normalised: a Gaussian on which the views disagree gets a short
-    vector. A Gaussian that no view sees has weight 0.
+
+@torch.no_grad()
+def lift(gaussians: Gaussians, views: Iterable[View]) -> Lifted:
+    """Average the features of the regions that each Gaussian is seen in.
+
+    A Gaussian on which the views disagree gets a short vector.
     """
-    count, sums, weights = len(gaussians), None, None
-    for camera, regions, features in views:
+    count, device = len(gaussians), gaussians.means.device
+    sums = None
+    weights, most = torch.zeros(count, device=device), torch.zeros(count, device=device)
+    best_view = torch.zeros(count, dtype=torch.long, device=device)
+    for number, (camera, regions, features) in enumerate(views):
         if sums is None:
             sums = features.new_zeros(count, features.shape[1])
-            weights = features.new_zeros(count)
-        regions = regions.reshape(-1)
+        regions, here = regions.reshape(-1), torch.zeros(count, device=device)
         for pixel, gaussian, weight in fragments(gaussians, camera):
             region = regions[pixel]
             known = region >= 0
             region, gaussian, weight = region[known], gaussian[known], weight[known]
-            weights.index_add_(0, gaussian, weight)
+            here.index_add_(0, gaussian, weight)
             # Few different (Gaussian, region) pairs exist, so add up their weights first.
             pairs, inverse = torch.unique(gaussian * len(features) + region, return_inverse=True)
             total = weight.new_zeros(len(pairs)).index_add_(0, inverse, weight)
             for pair, part in zip(pairs.split(1 << 20), total.split(1 << 20), strict=True):
                 values = features[pair % len(features)] * part[:, None]
                 sums.index_add_(0, pair // len(features), values)
+        weights += here
+        best_view[here > most] = number
+        most = torch.maximum(most, here)
     if sums is None:
         raise ValueError("no views to lift from")
-    return sums / weights.clamp_min(1e-8)[:, None], weights
+    return Lifted(sums / weights.clamp_min(1e-8)[:, None], weights, best_view)

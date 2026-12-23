@@ -36,6 +36,16 @@ class Camera:
         rotation, translation = self.world_to_camera[:3, :3], self.world_to_camera[:3, 3]
         return -rotation.T @ translation
 
+    def resized(self, max_side: int) -> Camera:
+        """The same view with fewer pixels. Never enlarges."""
+        scale = min(1.0, max_side / max(self.width, self.height))
+        width, height = round(self.width * scale), round(self.height * scale)
+        sx, sy = width / self.width, height / self.height
+        return replace(
+            self, fx=self.fx * sx, fy=self.fy * sy, cx=self.cx * sx, cy=self.cy * sy,
+            width=width, height=height,
+        )  # fmt: skip
+
     def to(self, device: torch.device | str) -> Camera:
         return replace(self, world_to_camera=self.world_to_camera.to(device))
 
