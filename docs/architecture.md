@@ -1,6 +1,6 @@
 # Architecture
 
-Status: stage 1 (video to 3D scene). The viewer, search and web app do not exist yet.
+Status: stage 2 (viewer). Search and the web app do not exist yet.
 
 ```
 video.mp4
@@ -43,6 +43,25 @@ and never exceeds a fixed count.
 **Interruptions are expected.** A checkpoint holds the parameters, the optimiser and
 the random state, and is replaced in one operation. On the CPU, tests check that a
 resumed run is bit-for-bit equal to an uninterrupted one.
+
+## The viewer
+
+Each frame, the GPU does everything; the page only sends the camera.
+
+1. **Project** (`project.wgsl`): every Gaussian is projected to an ellipse. Those outside
+   the image or too faint are dropped. Colour is computed for the viewing direction.
+2. **Sort** (`sort.wgsl`): a radix sort orders them from far to near, one byte per pass.
+   It avoids subgroups, which not all browsers have: lanes that hold the same digit find
+   their order by counting bits in a shared mask.
+3. **Draw** (`draw.wgsl`): one indirect draw call blends the ellipses.
+
+The equations and constants are those of the Python reference renderer, and tests compare
+the two images. Blending uses 16-bit floats, which darkens the image by up to about half
+an 8-bit step; the tests also blend with 32-bit floats to show that the rest agrees.
+
+On Windows, Chromium browsers ignore a page's request for the faster GPU. The viewer shows
+the GPU it runs on. To change it, set the browser to "High performance" in the Windows
+graphics settings.
 
 ## Conventions
 

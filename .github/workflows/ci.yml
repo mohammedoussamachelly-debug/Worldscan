@@ -28,9 +28,38 @@ jobs:
           python -m pip install -e "pipeline[dev,poses]"
       - name: Lint
         run: |
-          ruff check --config pipeline/pyproject.toml pipeline benchmarks
-          ruff format --check --config pipeline/pyproject.toml pipeline benchmarks
+          ruff check --config pipeline/pyproject.toml pipeline benchmarks viewer/tests
+          ruff format --check --config pipeline/pyproject.toml pipeline benchmarks viewer/tests
       - name: Check that the result tables match the measurements
         run: python benchmarks/make_tables.py --check
       - name: Test
         run: pytest pipeline
+
+  viewer:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: viewer
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e ../pipeline
+      - name: Check, test and build
+        run: |
+          npm test
+          npm run build
+      - name: Compare with the Python renderer, on a software GPU
+        run: npm run test:gpu
+        env:
+          SOFTWARE_GPU: "1"
+          PYTHON: python

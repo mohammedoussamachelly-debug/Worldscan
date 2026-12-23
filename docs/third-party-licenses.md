@@ -16,6 +16,9 @@ relies on. An entry is added in the same pull request as the dependency.
 | [Typer](https://github.com/fastapi/typer) | 0.15 or later | MIT | Command line |
 | [FFmpeg](https://ffmpeg.org) | installed by the user | LGPL or GPL, depending on the build | Run as a separate program, never linked or shipped |
 | pytest, Ruff | 9.2.0, 0.17.8 | MIT | Development only |
+| TypeScript, Playwright | 7.1.2, 1.66.1 | Apache-2.0 | Development only. The viewer itself has no runtime dependency |
+| Vite, Vitest, @types/node | 8.4.5, 5.1.2, 26.6.12 | MIT | Development only |
+| @webgpu/types | 0.1.74 | BSD-3-Clause | Development only |
 
 ## Data
 
