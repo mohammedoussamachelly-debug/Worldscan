@@ -1,0 +1,137 @@
+{
+  "scene": "pixel5-table",
+  "commit": "f06c72c",
+  "gpu_tests": [
+    "2 passed in 23.55s"
+  ],
+  "small": {
+    "train": {
+      "finished_at": "2026-12-23T11:53:52Z",
+      "versions": {
+        "python": "3.13.18",
+        "torch": "2.14.1+cu130",
+        "gsplat": "1.5.3",
+        "numpy": "2.4.6",
+        "opencv-python-headless": "5.1.0.95",
+        "lpips": "0.1.4"
+      },
+      "settings": {
+        "steps": 15000,
+        "max_gaussians": 300000,
+        "max_side": 960,
+        "sh_degree": 2,
+        "sh_every": 1000,
+        "ssim_weight": 0.2,
+        "opacity_penalty": 0.01,
+        "scale_penalty": 0.01,
+        "initial_opacity": 0.5,
+        "initial_scale": 0.1,
+        "lr_means": 0.00016,
+        "lr_scales": 0.005,
+        "lr_opacities": 0.05,
+        "lr_quats": 0.001,
+        "lr_sh0": 0.0025,
+        "lr_sh_rest": 0.000125,
+        "log_every": 500,
+        "checkpoint_every": 2500,
+        "seed": 0
+      },
+      "renderer": "gsplat",
+      "hardware": {
+        "device": "Tesla T4",
+        "memory_gb": 14.6
+      },
+      "gaussians": 300000,
+      "training_seconds": 658.1,
+      "train_images": 87,
+      "peak_memory_gb": 0.37
+    },
+    "evaluate": {
+      "finished_at": "2026-12-23T11:54:11Z",
+      "versions": {
+        "python": "3.13.18",
+        "torch": "2.14.1+cu130",
+        "gsplat": "1.5.3",
+        "numpy": "2.4.6",
+        "opencv-python-headless": "5.1.0.95",
+        "lpips": "0.1.4"
+      },
+      "psnr": 30.7348,
+      "ssim": 0.9171,
+      "lpips_vgg": 0.2945,
+      "test_images": 13,
+      "resolution": [
+        960,
+        720
+      ],
+      "gaussians": 300000,
+      "training_seconds": 658.1,
+      "ply_megabytes": 49.2
+    }
+  },
+  "standard": {
+    "train": {
+      "finished_at": "2026-12-23T13:24:48Z",
+      "versions": {
+        "python": "3.13.18",
+        "torch": "2.14.1+cu130",
+        "gsplat": "1.5.3",
+        "numpy": "2.4.6",
+        "opencv-python-headless": "5.1.0.95",
+        "lpips": "0.1.4"
+      },
+      "settings": {
+        "steps": 30000,
+        "max_gaussians": 1000000,
+        "max_side": 1600,
+        "sh_degree": 3,
+        "sh_every": 1000,
+        "ssim_weight": 0.2,
+        "opacity_penalty": 0.01,
+        "scale_penalty": 0.01,
+        "initial_opacity": 0.5,
+        "initial_scale": 0.1,
+        "lr_means": 0.00016,
+        "lr_scales": 0.005,
+        "lr_opacities": 0.05,
+        "lr_quats": 0.001,
+        "lr_sh0": 0.0025,
+        "lr_sh_rest": 0.000125,
+        "log_every": 500,
+        "checkpoint_every": 5000,
+        "seed": 0
+      },
+      "renderer": "gsplat",
+      "hardware": {
+        "device": "Tesla T4",
+        "memory_gb": 14.6
+      },
+      "gaussians": 1000000,
+      "training_seconds": 5408.1,
+      "train_images": 87,
+      "peak_memory_gb": 2.03
+    },
+    "evaluate": {
+      "finished_at": "2026-12-23T13:25:02Z",
+      "versions": {
+        "python": "3.13.18",
+        "torch": "2.14.1+cu130",
+        "gsplat": "1.5.3",
+        "numpy": "2.4.6",
+        "opencv-python-headless": "5.1.0.95",
+        "lpips": "0.1.4"
+      },
+      "psnr": 27.013,
+      "ssim": 0.8904,
+      "lpips_vgg": 0.3306,
+      "test_images": 13,
+      "resolution": [
+        1586,
+        1189
+      ],
+      "gaussians": 1000000,
+      "training_seconds": 5408.1,
+      "ply_megabytes": 248.0
+    }
+  }
+}

@@ -3,9 +3,9 @@
 Film a room with a phone, turn it into a 3D Gaussian Splatting scene, walk
 through it in the browser, and search it with text ("red chair").
 
-> **Status: early development.** Nothing is usable yet, and no results have been
-> measured. Numbers will appear here only when a script in this repository
-> produces them.
+> **Status: early development.** Reconstruction works on a public benchmark scene
+> and on two videos: a sample phone video and a low-resolution video of a room
+> ([measured results](benchmarks/README.md)). There is no viewer yet.
 
 ## Roadmap
 
