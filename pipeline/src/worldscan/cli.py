@@ -75,6 +75,52 @@ def evaluate_command(scene: Scene, lpips: bool = True) -> None:
     _show("evaluate", evaluate.run(SceneFolder(scene), with_lpips=lpips))
 
 
+@app.command("index")
+def index_command(
+    scene: Scene,
+    method: Annotated[str, typer.Option(help="regions (SAM 2) or patches (baseline).")] = "regions",
+    max_images: int = 100,
+) -> None:
+    """Make a trained scene searchable with text."""
+    from worldscan import index
+
+    settings = index.IndexSettings(method=method, max_images=max_images)
+    _show("index", index.run(SceneFolder(scene), settings))
+
+
+@app.command("search")
+def search_command(scene: Scene, text: str) -> None:
+    """Find an object in an indexed scene."""
+    from worldscan.search import Searcher
+
+    searcher = Searcher(SceneFolder(scene))
+    answer = searcher.search(text)
+    if not answer.matches:
+        print(f"Not found: {text} (confidence {answer.confidence:.2f})")
+    for match, camera in zip(answer.matches, answer.cameras, strict=True):
+        place = ", ".join(f"{v:.2f}" for v in match.centre.tolist())
+        name = searcher.cameras[camera].name
+        print(f"score {match.score:.2f}  at ({place})  best seen in {name}")
+
+
+@app.command("view")
+def view_command(scene: Scene, port: int = 8000) -> None:
+    """Walk through a scene in the browser, and search it if it has an index."""
+    import uvicorn
+
+    from worldscan import server
+    from worldscan.search import Searcher
+
+    folder = SceneFolder(scene)
+    folder.require(folder.ply, "train")
+    if not server.VIEWER.exists():
+        raise WorldScanError("The viewer is not built. In viewer/: npm install, npm run build.")
+    searcher = Searcher(folder) if folder.index.exists() else None
+    print(f"Open http://127.0.0.1:{port}")
+    app_ = server.create_app(folder, searcher, server.VIEWER)
+    uvicorn.run(app_, host="127.0.0.1", port=port, log_level="warning")
+
+
 @app.command("bundle")
 def bundle_command(scene: Scene) -> None:
     """Pack the scene into bundle.zip, for Colab."""
