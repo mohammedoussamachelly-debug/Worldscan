@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WorldScan viewer</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <canvas tabindex="0" aria-label="3D scene. Move with W, A, S, D and look with the arrow keys."></canvas>
+    <main id="welcome">
+      <h1>WorldScan</h1>
+      <p>Drop a <code>scene.ply</code> here to walk through it. Add its <code>cameras.json</code>
+        to start where the video started. Files stay on this computer.</p>
+      <label class="button">Open a scene
+        <input type="file" id="files" accept=".ply,.json" multiple />
+      </label>
+      <p id="message" role="status"></p>
+    </main>
+    <footer hidden>
+      <span id="stats"></span>
+      <span id="help">Drag to look · WASD to walk · Q/E down/up · Wheel for speed · Z/X to level</span>
+    </footer>
+  </body>
+</html>
