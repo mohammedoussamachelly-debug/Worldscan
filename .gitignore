@@ -37,6 +37,7 @@ dist/
 coverage/
 playwright-report/
 test-results/
+viewer/tests/gpu/fixture/
 
 # OS and editors
 .DS_Store
