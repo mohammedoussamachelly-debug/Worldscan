@@ -62,6 +62,39 @@ GPU time per frame along the path of the video, seen through the lens of the vie
 - `myroom` is private. To measure another scene, in `viewer/`:
   `SCENE_PLY=scene.ply CAMERAS=cameras.json npm run bench`.
 
+## Text search
+
+<!-- search:start -->
+| Scene | Method | Queries | Right place in the image | Right object first | Present: found | Absent: refused |
+| --- | --- | --- | --- | --- | --- | --- |
+| myroom | SAM 2 regions | test | 80/81 (93-100%) | 12/13 (67-99%) | 13/13 (77-100%) | 11/13 (58-96%) |
+| myroom | SAM 2 regions | calibration | 61/70 (77-93%) | 7/10 (40-89%) | 10/10 (72-100%) | 10/10 (72-100%) |
+| myroom | CLIP patches (baseline) | test | 74/81 (83-96%) | 9/13 (42-87%) | 9/13 (42-87%) | 11/13 (58-96%) |
+| myroom | CLIP patches (baseline) | calibration | 61/70 (77-93%) | 7/10 (40-89%) | 9/10 (60-98%) | 8/10 (49-94%) |
+<!-- search:end -->
+
+In brackets: 95% confidence intervals. They are wide because there are few queries, and
+those of the first column are too narrow, because several images show the same object.
+
+- **Right place in the image**: in images that were not used to build the index, the
+  highest score falls inside a box drawn around the object.
+- **Right object first**: the point that the viewer flies to is inside the box in most of
+  these images.
+- **Present: found**, **Absent: refused**: whether the object is said to be in the scene.
+- The score, its threshold and the other settings were chosen on the `calibration`
+  queries. The `test` queries are different objects and were run once, after that. Each
+  method has its own threshold, chosen in the same way.
+- Both methods use the same OpenCLIP model, images and lifting. The baseline gives each
+  16x16 patch its own feature instead of using SAM 2.
+- This is **one room**, with 151 labels over 27 images. The queries and the boxes were
+  written with an AI assistant. The scene and its labels are private.
+- The two absent objects that the SAM 2 method wrongly finds are "skateboard" and "vase".
+
+Indexing `myroom` (1 million Gaussians, 100 images) took about 4 minutes on a laptop RTX
+4050 with 6 GB, mostly in SAM 2. A search takes about 0.6 seconds on the CPU.
+
+To measure another scene: `python benchmarks/search.py SCENE_FOLDER LABELS.json --name NAME`.
+
 ## Protocol
 
 - Public scene: `room` from Mip-NeRF 360, at half size, as in the 3D Gaussian Splatting paper.
