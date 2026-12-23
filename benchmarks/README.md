@@ -45,6 +45,23 @@ worldscan bundle scenes/room
 Then follow `notebooks/01_train_colab.ipynb`, which trains, evaluates and prints
 a report.
 
+## Viewer
+
+<!-- viewer:start -->
+| Scene | Gaussians | Most visible | Size | Project (ms) | Sort (ms) | Draw (ms) | Total (ms) | 95% of frames under (ms) | GPU |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| myroom, standard | 1,000,000 | 172,277 | 1920x1080 | 0.35 | 0.74 | 10.37 | 11.5 | 13.0 | NVIDIA GeForce RTX 4050 Laptop GPU |
+<!-- viewer:end -->
+
+GPU time per frame along the path of the video, seen through the lens of the viewer
+(medians over 300 frames). 60 frames per second leave 16.7 ms per frame.
+
+- This is the middle one of three runs, whose totals were 11.4, 11.5 and 11.9 ms.
+- The laptop was plugged in and the GPU was kept busy for 3 seconds first. A GPU that was
+  idle runs at a low clock speed, so the first frames of a movement are slower.
+- `myroom` is private. To measure another scene, in `viewer/`:
+  `SCENE_PLY=scene.ply CAMERAS=cameras.json npm run bench`.
+
 ## Protocol
 
 - Public scene: `room` from Mip-NeRF 360, at half size, as in the 3D Gaussian Splatting paper.

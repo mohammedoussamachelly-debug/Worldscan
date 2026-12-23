@@ -1,0 +1,23 @@
+{
+  "scene": "myroom, standard",
+  "measured_at": "2026-12-23T19:19:08.158Z",
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "browser": "chromium 159.0.8154.113",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "gaussians": 1000000,
+  "most_visible": 172277,
+  "ply_megabytes": 248,
+  "frames": 300,
+  "median_ms": {
+    "project": 0.35,
+    "sort": 0.74,
+    "draw": 10.37
+  },
+  "total_ms": {
+    "median": 11.46,
+    "p95": 13.02
+  }
+}
