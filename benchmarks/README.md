@@ -30,6 +30,7 @@ reports in `results/`, and CI checks that they agree.
 - The default matching **failed** on `myroom`: it found cameras for 121 of 233 frames
   (52%, the minimum is 70%). These results use `worldscan poses --exhaustive`, which
   found 212 (91%). The other 21 frames are in neither the training nor the test images.
+  WorldScan now switches to this by itself when the default finds too few cameras.
 - Peak memory is what PyTorch allocated for tensors. The GPU needs more than this
   in total, so it does not prove that a preset fits on a smaller GPU.
 
