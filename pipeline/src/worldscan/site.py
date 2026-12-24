@@ -17,9 +17,14 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from worldscan import bundle as bundles
+from worldscan import index as indexes
 from worldscan import library as rooms
+from worldscan.dataset import read_cameras
+from worldscan.errors import WorldScanError
 from worldscan.library import Library, Worker
 from worldscan.ply import PlyError, read_ply
+from worldscan.scene_folder import SceneFolder
 from worldscan.search import Searcher
 from worldscan.server import LOCAL_HOSTS, Engine, Room, add_room_routes
 
@@ -37,7 +42,7 @@ class SiteSettings:
     uploads: bool = False
     hosts: tuple[str, ...] = ()  # names of the site, besides localhost
     max_video_bytes: int = 1024**3
-    max_scene_bytes: int = 512 * 1024**2  # two million Gaussians
+    max_scene_bytes: int = 768 * 1024**2  # two million Gaussians and their search index
     max_rooms: int = 50  # uploads kept at the same time
     max_queue: int = 5
     min_free_bytes: int = 5 * 1024**3
@@ -120,6 +125,27 @@ async def _receive(request: Request, path: Path, limit: int) -> None:
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def _accept(received: Path, scene: SceneFolder, limit: int) -> None:
+    """Put a checked result in the room: a result.zip, or a scene.ply that cannot be searched."""
+    ply, index = received.with_name("received.ply"), received.with_name("received.npz")
+    try:
+        with open(received, "rb") as file:
+            packed = file.read(4) == b"PK\x03\x04"
+        if packed:
+            bundles.unpack_result(received, ply, index, limit)
+            received.unlink()
+        else:
+            os.replace(received, ply)
+        count = len(read_ply(ply))
+        if packed:
+            indexes.load_untrusted(index, count, len(read_cameras(scene.dataset)))
+            os.replace(index, scene.index)
+        os.replace(ply, scene.ply)
+    finally:
+        for path in (received, ply, index):
+            path.unlink(missing_ok=True)
 
 
 def create_site(
@@ -247,20 +273,17 @@ def create_site(
             raise HTTPException(409, "This room does not wait for training.")
         return FileResponse(library.scene(room.id).bundle, media_type="application/zip")
 
-    @app.put("/api/rooms/{room_id}/scene.ply", dependencies=[Depends(uploads_open)])
+    @app.put("/api/rooms/{room_id}/result", dependencies=[Depends(uploads_open)])
     async def result(request: Request, room: Owned) -> dict:
         if room.state != "waiting":
             raise HTTPException(409, "This room does not wait for training.")
         scene = library.scene(room.id)
-        received = scene.root / "received.ply"
+        received = scene.root / "received"
         await _receive(request, received, settings.max_scene_bytes)
         try:
-            await run_in_threadpool(read_ply, received)
-            os.replace(received, scene.ply)
-        except PlyError as error:
+            await run_in_threadpool(_accept, received, scene, settings.max_scene_bytes)
+        except (PlyError, WorldScanError) as error:
             raise HTTPException(422, f"This is not a trained scene: {error}.") from None
-        finally:
-            received.unlink(missing_ok=True)
         library.update(room.id, "queued", only_from="waiting")
         return {"state": "queued"}
 

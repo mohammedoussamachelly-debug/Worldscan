@@ -244,7 +244,7 @@ function training({ id, owner }: OwnRoom): void {
     input.disabled = true;
     trouble.textContent = "";
     try {
-      await send("PUT", `/api/rooms/${id}/scene.ply`, file, find("#returned"), owner);
+      await send("PUT", `/api/rooms/${id}/result`, file, find("#returned"), owner);
     } catch (error) {
       trouble.textContent = (error as Error).message;
     } finally {

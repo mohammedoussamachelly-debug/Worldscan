@@ -57,10 +57,13 @@ class QuickWorker(library.Worker):
         return "waiting"
 
 
+(Path(__file__).parents[1] / "gpu/fixture").mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
     room = make_room(Path(folder) / "scene")
     rooms = library.Library(Path(folder) / "site")
     library.publish(rooms, room, "Synthetic room", "Made by code", "https://example.org/")
+    # What the notebook would give, for the test that sends it back.
+    shutil.copy(bundle.pack_result(room), Path(__file__).parents[1] / "gpu/fixture/result.zip")
     settings = SiteSettings(uploads=True, min_free_bytes=0)
     worker = QuickWorker(rooms, poll=0.2)
     app = create_site(rooms, server.VIEWER, settings, worker=worker, clip=Clip)

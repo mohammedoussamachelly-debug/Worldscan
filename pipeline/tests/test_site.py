@@ -1,7 +1,12 @@
 """The web site: who can do what, what is refused, and what is deleted."""
 
+import base64
+import io
+import shutil
 import sys
 import time
+import zipfile
+from dataclasses import replace
 
 import cv2
 import numpy as np
@@ -14,12 +19,13 @@ from test_server import FakeClip
 from test_server import scene as scene  # the fixture
 
 import textured_room
-from worldscan import compress, frames, library
+from worldscan import bundle, compress, frames, library
 from worldscan.errors import WorldScanError
+from worldscan.index import load, save
 from worldscan.library import Library, Worker
 from worldscan.scene_folder import SceneFolder
 from worldscan.site import SiteSettings, create_site
-from worldscan.synthetic import OBJECTS
+from worldscan.synthetic import OBJECTS, make_scene
 
 BINARY = {"content-type": "application/octet-stream"}
 
@@ -103,7 +109,7 @@ def test_an_upload_is_private_and_only_its_owner_can_manage_it(rooms, tmp_path):
     rooms.scene(room["id"]).bundle.write_bytes(b"photos")
     assert client.get(f"{url}/bundle.zip", headers=stranger).status_code == 403
     assert client.get(f"{url}/bundle.zip", headers=owner).content == b"photos"
-    put = client.put(f"{url}/scene.ply", content=b"x", headers={**BINARY, **stranger})
+    put = client.put(f"{url}/result", content=b"x", headers={**BINARY, **stranger})
     assert put.status_code == 403
     assert client.delete(url, headers=stranger).status_code == 403
     assert client.delete(url, headers=owner).status_code == 204
@@ -115,12 +121,70 @@ def test_the_trained_scene_completes_the_room(rooms, scene, tmp_path):
     client = visit(rooms, tmp_path)
     room = upload(client)
     rooms.update(room["id"], "waiting")
-    url, headers = f"/api/rooms/{room['id']}/scene.ply", {**BINARY, "X-Owner": room["owner"]}
+    url, headers = f"/api/rooms/{room['id']}/result", {**BINARY, "X-Owner": room["owner"]}
     wrong = client.put(url, content=b"not a scene", headers=headers)
     assert wrong.status_code == 422 and "not a .ply" in wrong.json()["detail"]
     assert client.put(url, content=scene.ply.read_bytes(), headers=headers).status_code == 200
     assert client.put(url, content=b"again", headers=headers).status_code == 409
     assert rooms.get(room["id"]).state == "queued"
+
+
+def _zip(path, compression=zipfile.ZIP_STORED, **parts) -> bytes:
+    with zipfile.ZipFile(path, "w", compression) as archive:
+        for name, body in parts.items():
+            archive.writestr(name.replace("_", "."), body)
+    return path.read_bytes()
+
+
+def test_a_room_trained_elsewhere_can_be_searched(rooms, scene, tmp_path):
+    client = visit(rooms, tmp_path)
+    room = upload(client)
+    rooms.update(room["id"], "waiting")
+    home = rooms.scene(room["id"])
+    shutil.copytree(scene.dataset, home.dataset)
+    url, headers = f"/api/rooms/{room['id']}/result", {**BINARY, "X-Owner": room["owner"]}
+    before = sorted(home.root.rglob("*"))
+    ply, good = scene.ply.read_bytes(), load(scene.index)
+
+    def index(**changes) -> bytes:
+        save(tmp_path / "changed.npz", replace(good, **changes))
+        return (tmp_path / "changed.npz").read_bytes()
+
+    packed = tmp_path / "bad.zip"
+    squeezed = io.BytesIO()
+    np.savez_compressed(squeezed, features=good.features.numpy())
+    for body, why in (
+        (_zip(packed, scene_ply=ply), "incomplete"),
+        (_zip(packed, scene_ply=ply, index_npz=b"x"), "damaged"),
+        (_zip(packed, scene_ply=ply, index_npz=squeezed.getvalue()), "compressed"),
+        (_zip(packed, scene_ply=ply, index_npz=index(features=good.features[1:])), "another scene"),
+        (_zip(packed, scene_ply=ply, index_npz=index(best_camera=good.best_camera + 24)), "video"),
+        (_zip(packed, scene_ply=ply, index_npz=index(basis=good.basis[:, 1:])), "damaged"),
+        (_zip(packed, scene_ply=b"x", index_npz=index()), "not a .ply"),
+        (_zip(packed, scene_ply=ply, index_npz=index())[:-30], "incomplete"),
+    ):
+        reply = client.put(url, content=body, headers=headers)
+        assert reply.status_code == 422 and why in reply.json()["detail"], (why, reply.text)
+        assert sorted(home.root.rglob("*")) == before
+    result = bundle.pack_result(scene).read_bytes()
+    assert client.put(url, content=result, headers=headers).status_code == 200
+    rooms.update(room["id"], "ready")  # what the worker does without a graphics card
+    assert client.get(f"/s/{room['id']}/api/scene").json()["search"]
+    answer = client.get(f"/s/{room['id']}/api/search", params={"q": "blue table"}).json()
+    bits = np.frombuffer(base64.b64decode(answer["highlight"]), np.uint8)
+    marked = np.unpackbits(bits, bitorder="little")[:1200].nonzero()[0]
+    assert len(marked) > 50 and (make_scene().labels[marked] == 1).all()  # only the table
+
+
+def test_a_zip_cannot_grow_past_the_limit(rooms, tmp_path):
+    client = visit(rooms, tmp_path, max_scene_bytes=10_000)
+    room = upload(client)
+    rooms.update(room["id"], "waiting")
+    bomb = _zip(tmp_path / "b.zip", zipfile.ZIP_DEFLATED, scene_ply=bytes(10**6), index_npz=b"")
+    assert len(bomb) < 10_000
+    headers = {**BINARY, "X-Owner": room["owner"]}
+    reply = client.put(f"/api/rooms/{room['id']}/result", content=bomb, headers=headers)
+    assert reply.status_code == 422 and "too large" in reply.json()["detail"]
 
 
 def test_bad_uploads_are_refused_and_leave_nothing(rooms, tmp_path):

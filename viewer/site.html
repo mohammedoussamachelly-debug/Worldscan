@@ -55,9 +55,10 @@
           <li><button type="button" id="bundle">Download bundle.zip</button> <span id="fetched" role="status"></span></li>
           <li>Open <a target="_blank" rel="noopener"
               href="https://colab.research.google.com/github/mohammedoussamachelly-debug/Worldscan/blob/main/notebooks/01_train_colab.ipynb">the
-              training notebook</a> on Google Colab and follow it. It gives you a <code>scene.ply</code>.</li>
-          <li><label for="result">Add that <code>scene.ply</code> here:</label>
-            <input id="result" type="file" accept=".ply" />
+              training notebook</a> on Google Colab and follow it. It gives you a
+            <code>result.zip</code>: the 3D room, and what is needed to search it.</li>
+          <li><label for="result">Add that <code>result.zip</code> here:</label>
+            <input id="result" type="file" accept=".zip,.ply" />
             <progress id="returned" max="1" value="0" hidden aria-label="Upload"></progress></li>
         </ol>
         <p id="trouble" class="problem" role="alert"></p>

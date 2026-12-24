@@ -268,6 +268,8 @@ class Worker:
             self._step(room_id, "training", "train", root)
         if torch.cuda.is_available():
             for step, command in (("search", "index"), ("compression", "compress")):
+                if command == "index" and scene.index.exists():
+                    continue  # it came with the trained scene
                 try:
                     self._step(room_id, step, command, root)
                 except WorldScanError:  # logged; the room can be visited without it

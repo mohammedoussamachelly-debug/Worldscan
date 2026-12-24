@@ -51,9 +51,11 @@ test("an uploaded room is made, trained elsewhere, shared by link and deleted", 
   expect((await download).suggestedFilename()).toBe("bundle.zip");
   await page.setInputFiles("#result", { name: "a.ply", mimeType: "", buffer: Buffer.from("wrong") });
   await expect(page.locator("#trouble")).toContainText("not a trained scene");
-  await page.setInputFiles("#result", "tests/gpu/fixture/scene.ply");
+  await page.setInputFiles("#result", "tests/gpu/fixture/result.zip");
   await expect(page.locator("#stats")).toContainText("1,200 Gaussians", { timeout: 30_000 });
-  await expect(page.locator("#search")).toBeHidden(); // no index without a graphics card
+  await page.fill("#query", "blue table"); // the index came with the scene
+  await page.press("#query", "Enter");
+  await expect(page.locator("#found")).not.toHaveText(/^$|No|Searching|not work/);
   await expect(stranger.locator("#stats")).toContainText("1,200 Gaussians", { timeout: 30_000 });
 
   await page.click("#home");
