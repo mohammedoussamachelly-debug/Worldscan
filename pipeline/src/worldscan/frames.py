@@ -21,6 +21,9 @@ import numpy as np
 from worldscan.errors import WorldScanError
 from worldscan.scene_folder import SceneFolder
 
+# Real video files only. ffmpeg also reads playlists, which can point to other files on this
+# computer or to addresses on its network: a danger when the video comes from a stranger.
+_SAFE_INPUT = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,avi,mpegts"]
 _HDR_TRANSFERS = {"smpte2084", "arib-std-b67"}
 _HDR_TO_SDR = (
     "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
@@ -35,6 +38,8 @@ class FrameSettings:
     max_side: int = 1600  # pixels
     min_motion: float = 0.02  # between two frames, as a share of the image width
     min_relative_sharpness: float = 0.5  # compared with neighbouring frames
+    max_seconds: float = 600
+    max_pixels: int = 8192 * 4320  # of the video; protects the memory from false sizes
     min_sharpness: float = 15.0  # median over the video; not yet calibrated on real phones
 
 
@@ -60,7 +65,8 @@ def _tool(name: str) -> str:
 def probe(video: Path) -> VideoInfo:
     if not video.is_file():
         raise WorldScanError(f"{video} does not exist.")
-    command = [_tool("ffprobe"), "-v", "error", "-select_streams", "v:0", "-of", "json",
+    command = [_tool("ffprobe"), "-v", "error", *_SAFE_INPUT,
+               "-select_streams", "v:0", "-of", "json",
                "-show_entries", "stream=width,height,avg_frame_rate,color_transfer,duration"
                ":format=duration", str(video.resolve())]  # fmt: skip
     result = subprocess.run(command, capture_output=True, text=True)
@@ -88,8 +94,9 @@ def extract_candidates(video: Path, info: VideoInfo, out: Path, settings: FrameS
     ]
     if info.hdr:
         filters.append(_HDR_TO_SDR)
-    command = [_tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(video.resolve()),
-               "-map", "0:v:0", "-vf", ",".join(filters), "-q:v", "2",
+    command = [_tool("ffmpeg"), "-v", "error", "-nostdin", *_SAFE_INPUT,
+               "-i", str(video.resolve()), "-map", "0:v:0", "-map_metadata", "-1",
+               "-vf", ",".join(filters), "-q:v", "2",
                str(out / "%06d.jpg")]  # fmt: skip
     result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0:
@@ -152,6 +159,13 @@ def select(sharp: Sequence[float], moves: Sequence[float], settings: FrameSettin
 def run(video: Path, scene: SceneFolder, settings: FrameSettings | None = None) -> dict:
     settings = settings or FrameSettings()
     info = probe(video)
+    if info.duration > settings.max_seconds:
+        raise WorldScanError(
+            f"The video lasts {info.duration / 60:.0f} minutes, the maximum is "
+            f"{settings.max_seconds / 60:.0f}. 30 to 90 seconds are enough for a room."
+        )
+    if info.width * info.height > settings.max_pixels:
+        raise WorldScanError(f"The video is too large: {info.width}x{info.height} pixels.")
     scene.root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=scene.root, prefix="candidates-") as folder:
         extract_candidates(video, info, Path(folder), settings)
