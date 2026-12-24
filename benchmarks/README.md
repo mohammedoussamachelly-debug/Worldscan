@@ -95,6 +95,63 @@ Indexing `myroom` (1 million Gaussians, 100 images) took about 4 minutes on a la
 
 To measure another scene: `python benchmarks/search.py SCENE_FOLDER LABELS.json --name NAME`.
 
+## Compression
+
+Size against quality. "Smaller" compares with the `.ply` file. The default keeps 99.9%.
+
+<!-- compression-curve:start -->
+| Scene | Version | Gaussians | Size | Smaller | PSNR (dB) | SSIM |
+| --- | --- | --- | --- | --- | --- | --- |
+| myroom | keep 99.99% of the contributions | 305,644 | 6.1 MB | 40.9x | 28.71 | 0.944 |
+| myroom | keep 99.9% of the contributions | 258,868 | 5.2 MB | 47.4x | 28.69 | 0.944 |
+| myroom | keep 99.5% of the contributions | 204,283 | 4.3 MB | 58.1x | 28.62 | 0.943 |
+| myroom | keep 99% of the contributions | 173,131 | 3.7 MB | 66.6x | 28.46 | 0.941 |
+| myroom | keep 97% of the contributions | 115,530 | 2.7 MB | 92.2x | 27.90 | 0.932 |
+| myroom | keep 95% of the contributions | 87,328 | 2.2 MB | 113.9x | 27.23 | 0.924 |
+<!-- compression-curve:end -->
+
+Each technique alone, then all of them except one:
+
+<!-- compression-ablation:start -->
+| Scene | Version | Gaussians | Size | Smaller | PSNR (dB) | SSIM |
+| --- | --- | --- | --- | --- | --- | --- |
+| myroom | none | 1,000,000 | 236.0 MB | 1.1x | 28.84 | 0.946 |
+| myroom | only prune | 258,868 | 61.1 MB | 4.1x | 28.83 | 0.946 |
+| myroom | only order | 1,000,000 | 236.0 MB | 1.1x | 28.84 | 0.946 |
+| myroom | only quantise | 1,000,000 | 63.7 MB | 3.9x | 28.74 | 0.944 |
+| myroom | only codebook | 1,000,000 | 60.9 MB | 4.1x | 28.74 | 0.944 |
+| myroom | only gzip | 1,000,000 | 202.0 MB | 1.2x | 28.84 | 0.946 |
+| myroom | without prune | 1,000,000 | 18.3 MB | 13.6x | 28.73 | 0.944 |
+| myroom | without order | 258,868 | 5.2 MB | 47.2x | 28.73 | 0.944 |
+| myroom | without quantise | 258,868 | 14.4 MB | 17.2x | 28.73 | 0.944 |
+| myroom | without codebook | 258,868 | 15.6 MB | 15.8x | 28.82 | 0.945 |
+| myroom | without gzip | 258,868 | 5.7 MB | 43.3x | 28.71 | 0.944 |
+| myroom | all | 258,868 | 5.2 MB | 47.5x | 28.71 | 0.944 |
+<!-- compression-ablation:end -->
+
+What can be drawn after each part of the default file has arrived:
+
+<!-- compression-loading:start -->
+| Scene | Version | Gaussians | Size | Smaller | PSNR (dB) | SSIM |
+| --- | --- | --- | --- | --- | --- | --- |
+| myroom | part of the file | 38,912 | 1.3 MB | 191.6x | 24.74 | 0.887 |
+| myroom | part of the file | 116,736 | 2.7 MB | 91.7x | 27.90 | 0.933 |
+| myroom | part of the file | 258,868 | 5.2 MB | 47.4x | 28.69 | 0.944 |
+<!-- compression-loading:end -->
+
+- Quality is measured on the test images, which neither training nor pruning used.
+- The images are drawn by WorldScan's own renderer at full precision, so the scores differ a
+  little from those of the first table.
+- "none" is smaller than the `.ply` file because that format also stores empty normals.
+- Pruning, quantisation and the codebook each save about as much. Spatial ordering saves
+  almost nothing here.
+- Differences of about 0.03 dB between the versions with a codebook are not meaningful:
+  the k-means starts from random entries.
+- **One private room**, from a blurry video of 576x768 pixels. A sharper scene may need more
+  Gaussians and shrink less.
+
+To measure another scene: `python benchmarks/compression.py SCENE_FOLDER --name NAME`.
+
 ## Protocol
 
 - Public scene: `room` from Mip-NeRF 360, at half size, as in the 3D Gaussian Splatting paper.
