@@ -75,6 +75,20 @@ def evaluate_command(scene: Scene, lpips: bool = True) -> None:
     _show("evaluate", evaluate.run(SceneFolder(scene), with_lpips=lpips))
 
 
+@app.command("compress")
+def compress_command(
+    scene: Scene,
+    keep_weight: Annotated[
+        float, typer.Option(min=0.5, max=1, help="Lower is smaller and less exact.")
+    ] = 0.999,
+) -> None:
+    """Write scene.wsplat, a small copy of the scene for the web."""
+    from worldscan import compress
+
+    settings = compress.CompressSettings(keep_weight=keep_weight)
+    _show("compress", compress.run(SceneFolder(scene), settings))
+
+
 @app.command("index")
 def index_command(
     scene: Scene,
