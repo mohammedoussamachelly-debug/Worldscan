@@ -61,6 +61,18 @@ export function lens(width: number, height: number): Omit<View, "rows" | "positi
   return { fx: focal, fy: focal, cx: width / 2, cy: height / 2, width, height };
 }
 
+/** A smooth way from one place and target to another, over 0..1. */
+export function flight(from: Walker, position: Vec3, target: Vec3): (t: number) => [Vec3, Vec3] {
+  const start = from.position;
+  // Look at a point as far away as the target is, so that the turn is even.
+  const aim = add(start, from.forward, Math.hypot(...add(target, start, -1)));
+  const between = (a: Vec3, b: Vec3, t: number) => add(a, add(b, a, -1), t);
+  return (t) => {
+    const s = t >= 1 ? 1 : t * t * (3 - 2 * t);
+    return [between(start, position, s), between(aim, target, s)];
+  };
+}
+
 const STEEPEST = Math.cos((3 * Math.PI) / 180);
 
 /** A person walking through the scene: a position, a direction, and which way is up. */
@@ -97,6 +109,13 @@ export class Walker {
     this.position = first.position;
     this.forward = first.rows[2];
     this.up = normalise([-down[0], -down[1], -down[2]]);
+  }
+
+  /** Go to a place and look at a point, all at once or as one step of a flight. */
+  face(position: Vec3, target: Vec3): void {
+    this.position = position;
+    const direction = normalise(add(target, position, -1));
+    if (Math.abs(dot(direction, this.up)) < STEEPEST) this.forward = direction;
   }
 
   view(width: number, height: number): View {

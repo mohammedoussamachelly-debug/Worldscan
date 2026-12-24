@@ -7,6 +7,7 @@ scene/
   dataset/          undistorted images, cameras.json, points.npy: input of training
   checkpoints/      training state, to resume after an interruption
   scene.ply         the result
+  index.npz         a feature per Gaussian, for text search
 """
 
 from __future__ import annotations
@@ -21,7 +22,16 @@ from typing import Any
 
 from worldscan.errors import WorldScanError
 
-_PACKAGES = ("torch", "gsplat", "pycolmap", "numpy", "opencv-python-headless", "lpips")
+_PACKAGES = (
+    "torch",
+    "gsplat",
+    "pycolmap",
+    "numpy",
+    "opencv-python-headless",
+    "lpips",
+    "transformers",
+    "open_clip_torch",
+)
 
 
 def write_json(path: Path, value: Any) -> None:
@@ -50,6 +60,7 @@ class SceneFolder:
         self.dataset = self.root / "dataset"
         self.checkpoints = self.root / "checkpoints"
         self.ply = self.root / "scene.ply"
+        self.index = self.root / "index.npz"
         self.bundle = self.root / "bundle.zip"
         self.manifest_path = self.root / "manifest.json"
 

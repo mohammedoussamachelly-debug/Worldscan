@@ -19,6 +19,12 @@
       </label>
       <p id="message" role="status"></p>
     </main>
+    <form id="search" role="search" hidden>
+      <input type="search" id="query" placeholder="Find something, such as: red chair"
+        aria-label="Find something in this scene" maxlength="200" autocomplete="off" />
+      <button type="button" id="next" hidden>Next</button>
+      <output id="found" for="query"></output>
+    </form>
     <footer hidden>
       <span id="stats"></span>
       <span id="help">Drag to look · WASD to walk · Q/E down/up · Wheel for speed · Z/X to level</span>

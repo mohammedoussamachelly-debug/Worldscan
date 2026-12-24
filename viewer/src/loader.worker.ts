@@ -3,7 +3,7 @@ import { parsePly, type Scene } from "./ply";
 
 export type LoaderReply = { scene: Scene } | { error: string };
 
-self.onmessage = async (event: MessageEvent<File>) => {
+self.onmessage = async (event: MessageEvent<Blob>) => {
   try {
     const scene = parsePly(await event.data.arrayBuffer());
     const reply: LoaderReply = { scene };

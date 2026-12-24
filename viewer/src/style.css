@@ -4,11 +4,17 @@ body { margin: 0; height: 100dvh; overflow: hidden; background: #101214; color: 
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; cursor: grab; }
 canvas:active { cursor: grabbing; }
 main { position: relative; max-width: 34rem; padding: 18vh 1.5rem 0; margin: auto; }
-main[hidden], footer[hidden] { display: none; }
+[hidden] { display: none !important; }
 h1 { margin: 0; font-size: 2.5rem; letter-spacing: -0.03em; }
 .button { display: inline-block; padding: 0.6rem 1.1rem; border-radius: 0.4rem; background: #f0b35b; color: #1a1408; font-weight: 600; cursor: pointer; }
 .button:focus-within { outline: 3px solid #fff; outline-offset: 2px; }
 .button input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 #message { min-height: 1.5em; color: #f0b35b; }
 footer { position: fixed; inset: auto 0 0; display: flex; flex-wrap: wrap; gap: 0 1.5rem; justify-content: space-between; padding: 0.5rem 0.9rem; font-size: 0.8rem; background: #101214b8; pointer-events: none; font-variant-numeric: tabular-nums; }
+#search { position: fixed; top: 0.9rem; left: 50%; translate: -50%; display: flex; align-items: center; gap: 0.6rem; width: min(30rem, 100vw - 1.8rem); flex-wrap: wrap; }
+#query { flex: 1 1 14rem; padding: 0.6rem 0.9rem; border: 1px solid #ffffff2e; border-radius: 0.4rem; background: #101214d9; color: inherit; font: inherit; }
+#query:focus-visible, #next:focus-visible { outline: 3px solid #f0b35b; outline-offset: 1px; }
+#next { padding: 0.6rem 0.9rem; border: 0; border-radius: 0.4rem; background: #f0b35b; color: #1a1408; font: inherit; font-weight: 600; cursor: pointer; }
+#found { padding: 0.15rem 0.5rem; border-radius: 0.3rem; background: #101214b8; }
+#found:empty { display: none; }
 body.dragging::after { content: ""; position: fixed; inset: 0.75rem; border: 2px dashed #f0b35b; border-radius: 0.6rem; pointer-events: none; }

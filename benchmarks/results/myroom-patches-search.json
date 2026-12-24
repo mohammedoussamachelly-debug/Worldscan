@@ -1,0 +1,299 @@
+{
+  "scene": "myroom-patches",
+  "commit": "22388e8",
+  "hardware": {
+    "device": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "memory_gb": 6.0
+  },
+  "versions": {
+    "python": "3.13.14",
+    "torch": "2.14.1+cu126",
+    "numpy": "2.5.5",
+    "opencv-python-headless": "5.1.0.95",
+    "transformers": "5.27.1",
+    "open_clip_torch": "4.3.0"
+  },
+  "index": {
+    "finished_at": "2026-12-23T23:22:06Z",
+    "versions": {
+      "python": "3.13.14",
+      "torch": "2.14.1+cu126",
+      "numpy": "2.5.5",
+      "opencv-python-headless": "5.1.0.95",
+      "transformers": "5.27.1",
+      "open_clip_torch": "4.3.0"
+    },
+    "settings": {
+      "method": "patches",
+      "dimensions": 64,
+      "max_images": 100,
+      "max_side": 756,
+      "lift_side": 378
+    },
+    "models": {
+      "sam": "facebook/sam2.1-hiera-small@ee5bba1",
+      "clip": "laion/CLIP-ViT-B-16-laion2B-s34B-b88K@7288da5"
+    },
+    "hardware": {
+      "device": "NVIDIA GeForce RTX 4050 Laptop GPU",
+      "memory_gb": 6.0
+    },
+    "images": 100,
+    "regions": 103600,
+    "energy_kept": 0.7963,
+    "gaussians_seen": 0.3887,
+    "describe_seconds": 25.6,
+    "lift_seconds": 51.6
+  },
+  "calibration": {
+    "localisation": {
+      "hits": 61,
+      "total": 70,
+      "value": 0.871,
+      "interval": [
+        0.773,
+        0.931
+      ]
+    },
+    "answers": {
+      "hits": 7,
+      "total": 10,
+      "value": 0.7,
+      "interval": [
+        0.397,
+        0.892
+      ]
+    },
+    "present_found": {
+      "hits": 9,
+      "total": 10,
+      "value": 0.9,
+      "interval": [
+        0.596,
+        0.982
+      ]
+    },
+    "absent_refused": {
+      "hits": 8,
+      "total": 10,
+      "value": 0.8,
+      "interval": [
+        0.49,
+        0.943
+      ]
+    },
+    "threshold": 0.1104,
+    "per_query": {
+      "radiator": [
+        8,
+        8,
+        true
+      ],
+      "pillow": [
+        6,
+        6,
+        true
+      ],
+      "book": [
+        5,
+        6,
+        true
+      ],
+      "blanket": [
+        11,
+        11,
+        true
+      ],
+      "shelf": [
+        6,
+        6,
+        true
+      ],
+      "window": [
+        12,
+        12,
+        true
+      ],
+      "desk": [
+        10,
+        10,
+        true
+      ],
+      "clothes hanger": [
+        0,
+        5,
+        false
+      ],
+      "plastic bag": [
+        1,
+        3,
+        false
+      ],
+      "light switch": [
+        2,
+        3,
+        false
+      ]
+    },
+    "confidence_present": {
+      "radiator": 0.1909,
+      "book": 0.0653,
+      "desk": 0.2062,
+      "window": 0.1405,
+      "blanket": 0.1534,
+      "clothes hanger": 0.1379,
+      "shelf": 0.1277,
+      "plastic bag": 0.1218,
+      "light switch": 0.133,
+      "pillow": 0.1323
+    },
+    "confidence_absent": {
+      "bicycle": 0.0425,
+      "guitar": 0.0497,
+      "television": 0.094,
+      "dog": 0.0814,
+      "toilet": 0.1275,
+      "refrigerator": 0.1289,
+      "potted plant": 0.0572,
+      "umbrella": 0.0808,
+      "staircase": 0.092,
+      "oven": 0.099
+    }
+  },
+  "test": {
+    "localisation": {
+      "hits": 74,
+      "total": 81,
+      "value": 0.914,
+      "interval": [
+        0.832,
+        0.958
+      ]
+    },
+    "answers": {
+      "hits": 9,
+      "total": 13,
+      "value": 0.692,
+      "interval": [
+        0.424,
+        0.873
+      ]
+    },
+    "present_found": {
+      "hits": 9,
+      "total": 13,
+      "value": 0.692,
+      "interval": [
+        0.424,
+        0.873
+      ]
+    },
+    "absent_refused": {
+      "hits": 11,
+      "total": 13,
+      "value": 0.846,
+      "interval": [
+        0.578,
+        0.957
+      ]
+    },
+    "threshold": 0.1104,
+    "per_query": {
+      "laptop": [
+        7,
+        7,
+        false
+      ],
+      "jar": [
+        6,
+        6,
+        false
+      ],
+      "nightstand": [
+        1,
+        6,
+        false
+      ],
+      "headboard": [
+        9,
+        9,
+        true
+      ],
+      "teddy bear": [
+        9,
+        9,
+        true
+      ],
+      "computer mouse": [
+        6,
+        6,
+        true
+      ],
+      "papers": [
+        11,
+        11,
+        true
+      ],
+      "chair": [
+        7,
+        7,
+        true
+      ],
+      "red suitcase": [
+        5,
+        5,
+        true
+      ],
+      "wardrobe": [
+        5,
+        5,
+        true
+      ],
+      "door": [
+        3,
+        3,
+        true
+      ],
+      "water bottle": [
+        5,
+        5,
+        true
+      ],
+      "shoes": [
+        0,
+        2,
+        false
+      ]
+    },
+    "confidence_present": {
+      "teddy bear": 0.2017,
+      "red suitcase": 0.2729,
+      "water bottle": 0.2392,
+      "laptop": 0.1102,
+      "chair": 0.0873,
+      "computer mouse": 0.1617,
+      "wardrobe": 0.1253,
+      "door": 0.1964,
+      "nightstand": 0.1493,
+      "shoes": 0.1014,
+      "jar": 0.084,
+      "papers": 0.1403,
+      "headboard": 0.2464
+    },
+    "confidence_absent": {
+      "cat": 0.0582,
+      "piano": 0.0551,
+      "microwave": 0.089,
+      "sink": 0.0792,
+      "car": 0.0513,
+      "skateboard": 0.0701,
+      "vase": 0.083,
+      "fireplace": 0.0953,
+      "washing machine": 0.1149,
+      "bathtub": 0.1186,
+      "aquarium": 0.0972,
+      "ladder": 0.0586,
+      "tree": 0.0796
+    }
+  }
+}

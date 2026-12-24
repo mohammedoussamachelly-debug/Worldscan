@@ -66,20 +66,26 @@ def save(folder: Path, dataset: Dataset) -> None:
     save_cameras(folder, dataset.cameras, dataset.points, dataset.colours)
 
 
-def load(folder: Path) -> Dataset:
+def read_cameras(folder: Path) -> list[Camera]:
+    """The cameras in the order of the file."""
     path = folder / "cameras.json"
     if not path.exists():
         raise WorldScanError(f"{path} is missing. Run `worldscan poses` first.")
-    cameras, images = [], []
-    for entry in sorted(json.loads(path.read_text(encoding="utf-8")), key=lambda e: e["name"]):
+    cameras = []
+    for entry in json.loads(path.read_text(encoding="utf-8")):
         if Path(entry["name"]).name != entry["name"]:
             raise WorldScanError(f"Unsafe image name in cameras.json: {entry['name']}")
         matrix = torch.tensor(entry.pop("world_to_camera"), dtype=torch.float32)
-        camera = Camera(world_to_camera=matrix, **entry)
+        cameras.append(Camera(world_to_camera=matrix, **entry))
+    return cameras
+
+
+def load(folder: Path) -> Dataset:
+    cameras, images = sorted(read_cameras(folder), key=lambda c: c.name), []
+    for camera in cameras:
         image = cv2.imread(str(folder / "images" / camera.name), cv2.IMREAD_COLOR)
         if image is None or image.shape[:2] != (camera.height, camera.width):
             raise WorldScanError(f"Image {camera.name} is missing or has the wrong size.")
-        cameras.append(camera)
         images.append(torch.from_numpy(image[..., ::-1].copy()))
     table = torch.from_numpy(np.load(folder / "points.npy", allow_pickle=False))
     return Dataset(cameras, images, table[:, :3], table[:, 3:])

@@ -76,6 +76,29 @@ def viewer_table() -> str:
     return to_markdown(rows)
 
 
+SEARCH_HEADER = [
+    "Scene", "Method", "Queries", "Right place in the image", "Right object first",
+    "Present: found", "Absent: refused",
+]  # fmt: skip
+
+
+def search_table() -> str:
+    rows = [SEARCH_HEADER, ["---"] * len(SEARCH_HEADER)]
+    for path in sorted((FOLDER / "results").glob("*-search.json"), reverse=True):
+        report = json.loads(path.read_text(encoding="utf-8"))
+        method = report["index"]["settings"]["method"]
+        scene = report["scene"].removesuffix(f"-{method}")
+        name = {"regions": "SAM 2 regions", "patches": "CLIP patches (baseline)"}[method]
+        for group in ("test", "calibration"):
+            cells = []
+            for measure in ("localisation", "answers", "present_found", "absent_refused"):
+                value = report[group][measure]
+                low, high = (round(100 * v) for v in value["interval"])
+                cells.append(f"{value['hits']}/{value['total']} ({low}-{high}%)")
+            rows.append([scene, name, group, *cells])
+    return to_markdown(rows)
+
+
 def replace_table(text: str, name: str, table: str) -> str:
     start, end = f"<!-- {name}:start -->\n", f"<!-- {name}:end -->"
     before, rest = text.split(start)
@@ -87,6 +110,7 @@ def main() -> None:
     current = README.read_text(encoding="utf-8")
     updated = replace_table(current, "results", reconstruction_table())
     updated = replace_table(updated, "viewer", viewer_table())
+    updated = replace_table(updated, "search", search_table())
     if "--check" not in sys.argv[1:]:
         README.write_text(updated, encoding="utf-8", newline="\n")
     elif updated != current:

@@ -56,6 +56,7 @@ test("a scene can be opened and walked through", async ({ page }) => {
   await page.setInputFiles("#files", files);
   await expect(page.locator("#welcome")).toBeHidden({ timeout: 30_000 });
   await expect(page.locator("#stats")).toContainText("1,200 Gaussians");
+  await expect(page.locator("#search")).toBeHidden(); // needs the server
   const canvas = page.locator("canvas");
   // SwiftShader supports the offscreen GPU checks, but cannot present the WebGPU canvas.
   if (process.env.SOFTWARE_GPU !== "1") {
@@ -71,4 +72,41 @@ test("a wrong file gives a clear message", async ({ page }) => {
   await page.goto("/");
   await page.setInputFiles("#files", { name: "a.ply", mimeType: "", buffer: Buffer.from("hello") });
   await expect(page.locator("#message")).toHaveText("This is not a .ply file.");
+});
+
+test("highlighted Gaussians stay bright and the others turn dark", async ({ page }) => {
+  await openHarness(page);
+  const { plain, none, half, all, again } = await page.evaluate((f) => window.harness.highlight(f), FIXTURE);
+  const sum = (v: number[]) => v[0]! + v[1]! + v[2]!;
+  expect(sum(none)).toBeLessThan(0.4 * sum(plain));
+  expect(sum(half)).toBeGreaterThan(1.2 * sum(none));
+  expect(sum(half)).toBeLessThan(0.9 * sum(all));
+  expect(sum(all)).toBeGreaterThan(0.8 * sum(plain));
+  expect(again).toEqual(plain);
+  expect(await page.evaluate(() => window.harness.errors)).toEqual([]);
+});
+
+test("a served scene opens by itself and can be searched", async ({ page }) => {
+  await page.route("**/api/scene", (route) => route.fulfill({ json: { name: "test", search: true } }));
+  for (const name of ["scene.ply", "cameras.json"])
+    await page.route(`**/api/${name}`, (route) => route.fulfill({ path: `tests/gpu/fixture/${name}` }));
+  await page.route("**/api/search*", (route) => {
+    const query = new URL(route.request().url()).searchParams.get("q");
+    const match = { score: 0.9, centre: [0, -0.5, 0], camera: 1, gaussians: 8 };
+    const matches = query === "red chair" ? [match, { ...match, camera: 2 }] : [];
+    const highlight = matches.length ? Buffer.alloc(150, 1).toString("base64") : "";
+    return route.fulfill({ json: { query, confidence: 0.9, matches, highlight } });
+  });
+  await page.goto("/");
+  await expect(page.locator("#welcome")).toBeHidden({ timeout: 30_000 });
+  await page.keyboard.press("/");
+  await page.keyboard.type("red chair");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#found")).toHaveText("1 of 2");
+  await page.click("#next");
+  await expect(page.locator("#found")).toHaveText("2 of 2");
+  await page.fill("#query", "piano");
+  await page.press("#query", "Enter");
+  await expect(page.locator("#found")).toHaveText("No “piano” found here.");
+  await expect(page.locator("#next")).toBeHidden();
 });

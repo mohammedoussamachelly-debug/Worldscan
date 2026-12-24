@@ -41,10 +41,16 @@ export class Controls {
       { passive: false },
     );
     window.addEventListener("keydown", (event) => {
+      if (event.target instanceof HTMLInputElement) return; // typing, not walking
       if (!event.ctrlKey && !event.metaKey && !event.altKey) this.held.add(event.code);
     });
     window.addEventListener("keyup", (event) => this.held.delete(event.code));
     window.addEventListener("blur", () => this.held.clear());
+  }
+
+  /** Whether the person is steering right now. */
+  get active(): boolean {
+    return this.pointers.size > 0 || this.held.size > 0;
   }
 
   /** Apply the held keys. Returns whether the view changed since the last call. */

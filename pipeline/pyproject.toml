@@ -24,7 +24,14 @@ worldscan = "worldscan.cli:main"
 [project.optional-dependencies]
 poses = ["pycolmap==4.2.1"]
 lpips = ["lpips==0.1.4"]
-dev = ["pytest==9.2.0", "ruff==0.17.8"]
+search = [
+    "fastapi==0.168.4",
+    "open_clip_torch==4.3.0",
+    "torchvision>=0.26",
+    "transformers==5.27.1",
+    "uvicorn==0.58.0",
+]
+dev = ["fastapi==0.168.4", "httpx==0.29.0", "pytest==9.2.0", "ruff==0.17.8"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/worldscan"]

@@ -60,6 +60,25 @@ async function compare(folder: string, index: number, format: ImageFormat) {
   return { largest, average: total / image.length, visible, same: image.length === reference.length };
 }
 
+/** Average colour of an image where half of the Gaussians are highlighted, or all, or none. */
+async function highlight(folder: string) {
+  const cameras: CameraEntry[] = await (await fetch(`${folder}/cameras.json`)).json();
+  const { renderer, count } = await load(`${folder}/scene.ply`);
+  const words = Math.ceil(count / 32);
+  const image = async (bits?: number) => {
+    renderer.highlight(bits === undefined ? undefined : new Uint32Array(words).fill(bits));
+    renderer.render(viewFromEntry(cameras[0]!));
+    const { pixels } = await renderer.readImage();
+    const mean = [0, 0, 0];
+    pixels.forEach((v, i) => i % 4 < 3 && (mean[i % 4]! += (v * 4) / pixels.length));
+    return mean;
+  };
+  const result = { plain: await image(), none: await image(0), half: await image(0x55555555),
+    all: await image(0xffffffff), again: await image() }; // prettier-ignore
+  renderer.destroy();
+  return result;
+}
+
 /** Walk along a closed path. GPU times per pass, and the time for whole frames without a screen. */
 async function benchmark(url: string, cameras: CameraEntry[], width: number, height: number, frames: number) {
   const { renderer, count } = await load(url);
@@ -85,7 +104,7 @@ async function benchmark(url: string, cameras: CameraEntry[], width: number, hei
   return { count, visible, samples };
 }
 
-const api = { name, errors, checkSort, compare, benchmark };
+const api = { name, errors, checkSort, compare, highlight, benchmark };
 export type Harness = typeof api;
 declare global {
   interface Window {
