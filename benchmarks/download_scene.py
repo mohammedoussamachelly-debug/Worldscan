@@ -1,9 +1,13 @@
-"""Download one Mip-NeRF 360 scene without fetching the whole 12.5 GB archive.
+"""Download the images of one public scene without fetching the whole archive.
 
-    python benchmarks/download_scene.py room --out data/mipnerf360
+    python benchmarks/download_scene.py room           # Mip-NeRF 360, for metrics
+    python benchmarks/download_scene.py berlin-living  # Zip-NeRF, for the demo
 
-Only the images are taken: WorldScan estimates the cameras itself. The project page
-gives no licence, so the images are used for metrics only and never redistributed.
+Only the images are taken: WorldScan estimates the cameras itself.
+
+The page of Mip-NeRF 360 gives no licence, so its images are used for metrics only and
+never redistributed. The Zip-NeRF scenes are released under CC BY 4.0 (stated on
+https://smerf-3d.github.io), so scenes made from them can be shown, with attribution.
 """
 
 from __future__ import annotations
@@ -11,15 +15,43 @@ from __future__ import annotations
 import argparse
 import io
 import os
+import re
 import threading
 import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 
-URL = "https://storage.googleapis.com/gresearch/refraw360/360_v2.zip"
-# Half size for indoor scenes, as in the 3D Gaussian Splatting paper.
-SCENES = {name: "images_2" for name in ("room", "counter", "kitchen", "bonsai")}
+BUCKET = "https://storage.googleapis.com/gresearch/refraw360/"
+
+
+@dataclass(frozen=True)
+class Source:
+    archive: str
+    folder: str  # inside the archive
+    out: str
+    # First and last number of the photos to take; empty for all of them.
+    photos: tuple[tuple[int, int], ...] = ()
+
+    def wants(self, name: str) -> bool:
+        if not name.startswith(self.folder) or name.endswith("/"):
+            return False
+        number = re.search(r"(\d+)\.\w+$", name)
+        return not self.photos or (
+            number is not None and any(a <= int(number[1]) <= b for a, b in self.photos)
+        )
+
+
+SCENES = {
+    # Half size for indoor scenes, as in the 3D Gaussian Splatting paper.
+    name: Source("360_v2.zip", f"{name}/images_2/", "mipnerf360")
+    for name in ("room", "counter", "kitchen", "bonsai")
+}
+# One room of the Berlin flat, at half size (2000 pixels wide).
+SCENES["berlin-living"] = Source(
+    "zipnerf-undistorted/berlin.zip", "berlin/images_2/", "zipnerf", ((1121, 1394), (1546, 1564))
+)
 
 
 class RemoteFile(io.RawIOBase):
@@ -59,17 +91,19 @@ class RemoteFile(io.RawIOBase):
 
 
 def download(scene: str, out: Path) -> Path:
-    folder = out / scene / "images"
+    source = SCENES[scene]
+    folder = out / source.out / scene / "images"
     folder.mkdir(parents=True, exist_ok=True)
     local = threading.local()
 
     def archive() -> zipfile.ZipFile:
         if not hasattr(local, "zip"):
-            local.zip = zipfile.ZipFile(io.BufferedReader(RemoteFile(URL), 1 << 20))
+            local.zip = zipfile.ZipFile(
+                io.BufferedReader(RemoteFile(BUCKET + source.archive), 1 << 20)
+            )
         return local.zip
 
-    prefix = f"{scene}/{SCENES[scene]}/"
-    entries = [e for e in archive().infolist() if e.filename.startswith(prefix) and not e.is_dir()]
+    entries = [entry for entry in archive().infolist() if source.wants(entry.filename)]
 
     def fetch(entry: zipfile.ZipInfo) -> None:
         target = folder / Path(entry.filename).name
@@ -89,6 +123,6 @@ def download(scene: str, out: Path) -> Path:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("scene", choices=sorted(SCENES))
-    parser.add_argument("--out", type=Path, default=Path("data/mipnerf360"))
+    parser.add_argument("--out", type=Path, default=Path("data"))
     arguments = parser.parse_args()
     print(download(arguments.scene, arguments.out))
