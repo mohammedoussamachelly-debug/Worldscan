@@ -14,8 +14,8 @@ Scene made from "berlin" of the [Zip-NeRF dataset](https://smerf-3d.github.io) (
 > ([measured results](benchmarks/README.md)). The browser viewer draws a
 > room of one million Gaussians in about 11 ms per frame on a laptop RTX 4050.
 > Text search found 13 of 13 test objects in one room, and wrongly found 2 of 13 that
-> are not there. Compression makes that room 47 times smaller (248 MB to 5.2 MB) for a
-> loss of 0.15 dB.
+> are not there. Compression makes the room above 21 times smaller
+> (248 MB to 11.6 MB) for a loss of 0.14 dB.
 
 ## Roadmap
 

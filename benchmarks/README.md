@@ -5,6 +5,8 @@
 <!-- results:start -->
 | Scene | Preset | Test size | PSNR (dB) | SSIM | LPIPS (VGG) | Gaussians | Training | Peak memory | `.ply` | GPU | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| berlin-living | small | 960x547 | 26.80 | 0.888 | 0.285 | 300,000 | 6.3 min | 0.33 GiB | 49 MB | Tesla T4 | `a81ce06` |
+| berlin-living | standard | 1600x911 | 27.23 | 0.895 | 0.313 | 1,000,000 | 45.9 min | 1.37 GiB | 248 MB | Tesla T4 | `a81ce06` |
 | myroom | small | 566x755 | 28.62 | 0.943 | 0.222 | 300,000 | 5.7 min | 0.28 GiB | 49 MB | Tesla T4 | `f06c72c` |
 | myroom | standard | 566x755 | 28.83 | 0.945 | 0.207 | 1,000,000 | 25.9 min | 1.14 GiB | 248 MB | Tesla T4 | `f06c72c` |
 | pixel5-table | small | 960x720 | 30.73 | 0.917 | 0.294 | 300,000 | 11.0 min | 0.37 GiB | 49 MB | Tesla T4 | `f06c72c` |
@@ -18,11 +20,13 @@ reports in `results/`, and CI checks that they agree.
 
 - `room` is a public benchmark scene. `myroom` is a private 99-second video of a
   room, only 576x768 pixels, so its scores cannot be reproduced from this repository.
+- `berlin-living` is the public demo: 293 sharp photos of one room, from the Zip-NeRF scene
+  `berlin` (CC BY 4.0). Cameras were found for 292.
 - `pixel5-table` is a 13-second Pixel 5 video from the
   [Spectacular AI smartphone dataset](https://zenodo.org/records/10848124), which was
   recorded with motion blur and rolling shutter. WorldScan corrects neither. The
   default matching found cameras for all 100 frames.
-- On `room` and `pixel5-table` the presets are tested at different image sizes, so
+- On `berlin-living`, `room` and `pixel5-table` the presets are tested at different image sizes, so
   their scores, LPIPS in particular, must not be compared directly. On `myroom` both
   use the full size of the frames and can be compared.
 - On `pixel5-table`, `standard` scores 3.7 dB lower than `small`, unlike on the other
@@ -102,6 +106,12 @@ Size against quality. "Smaller" compares with the `.ply` file. The default keeps
 <!-- compression-curve:start -->
 | Scene | Version | Gaussians | Size | Smaller | PSNR (dB) | SSIM |
 | --- | --- | --- | --- | --- | --- | --- |
+| berlin-living | keep 99.99% of the contributions | 673,588 | 12.6 MB | 19.7x | 27.06 | 0.892 |
+| berlin-living | keep 99.9% of the contributions | 615,103 | 11.6 MB | 21.4x | 27.06 | 0.892 |
+| berlin-living | keep 99.5% of the contributions | 520,310 | 9.9 MB | 25.0x | 26.98 | 0.890 |
+| berlin-living | keep 99% of the contributions | 456,722 | 8.8 MB | 28.1x | 26.86 | 0.887 |
+| berlin-living | keep 97% of the contributions | 324,461 | 6.5 MB | 38.4x | 26.33 | 0.877 |
+| berlin-living | keep 95% of the contributions | 252,872 | 5.2 MB | 48.1x | 25.81 | 0.866 |
 | myroom | keep 99.99% of the contributions | 305,644 | 6.1 MB | 40.9x | 28.71 | 0.944 |
 | myroom | keep 99.9% of the contributions | 258,868 | 5.2 MB | 47.4x | 28.69 | 0.944 |
 | myroom | keep 99.5% of the contributions | 204,283 | 4.3 MB | 58.1x | 28.62 | 0.943 |
@@ -115,6 +125,18 @@ Each technique alone, then all of them except one:
 <!-- compression-ablation:start -->
 | Scene | Version | Gaussians | Size | Smaller | PSNR (dB) | SSIM |
 | --- | --- | --- | --- | --- | --- | --- |
+| berlin-living | none | 1,000,000 | 236.0 MB | 1.1x | 27.20 | 0.895 |
+| berlin-living | only prune | 615,103 | 145.2 MB | 1.7x | 27.19 | 0.895 |
+| berlin-living | only order | 1,000,000 | 236.0 MB | 1.1x | 27.20 | 0.895 |
+| berlin-living | only quantise | 1,000,000 | 63.7 MB | 3.9x | 26.69 | 0.879 |
+| berlin-living | only codebook | 1,000,000 | 60.9 MB | 4.1x | 27.08 | 0.892 |
+| berlin-living | only gzip | 1,000,000 | 204.2 MB | 1.2x | 27.20 | 0.895 |
+| berlin-living | without prune | 1,000,000 | 18.6 MB | 13.4x | 27.08 | 0.892 |
+| berlin-living | without order | 615,103 | 11.8 MB | 21.1x | 27.06 | 0.892 |
+| berlin-living | without quantise | 615,103 | 30.3 MB | 8.2x | 27.07 | 0.892 |
+| berlin-living | without codebook | 615,103 | 35.6 MB | 7.0x | 27.18 | 0.895 |
+| berlin-living | without gzip | 615,103 | 12.6 MB | 19.7x | 27.06 | 0.892 |
+| berlin-living | all | 615,103 | 11.6 MB | 21.4x | 27.06 | 0.892 |
 | myroom | none | 1,000,000 | 236.0 MB | 1.1x | 28.84 | 0.946 |
 | myroom | only prune | 258,868 | 61.1 MB | 4.1x | 28.83 | 0.946 |
 | myroom | only order | 1,000,000 | 236.0 MB | 1.1x | 28.84 | 0.946 |
@@ -134,21 +156,27 @@ What can be drawn after each part of the default file has arrived:
 <!-- compression-loading:start -->
 | Scene | Version | Gaussians | Size | Smaller | PSNR (dB) | SSIM |
 | --- | --- | --- | --- | --- | --- | --- |
+| berlin-living | part of the file | 92,160 | 2.2 MB | 110.3x | 22.91 | 0.808 |
+| berlin-living | part of the file | 276,480 | 5.6 MB | 44.4x | 26.01 | 0.870 |
+| berlin-living | part of the file | 615,103 | 11.6 MB | 21.4x | 27.06 | 0.892 |
 | myroom | part of the file | 38,912 | 1.3 MB | 191.6x | 24.74 | 0.887 |
 | myroom | part of the file | 116,736 | 2.7 MB | 91.7x | 27.90 | 0.933 |
 | myroom | part of the file | 258,868 | 5.2 MB | 47.4x | 28.69 | 0.944 |
 <!-- compression-loading:end -->
 
-- Quality is measured on the test images, which neither training nor pruning used.
+- Quality is measured on test images, which neither training nor pruning used: all 27 of
+  `myroom`, and 13 of the 37 of `berlin-living`, evenly spread, to save time.
 - The images are drawn by WorldScan's own renderer at full precision, so the scores differ a
   little from those of the first table.
 - "none" is smaller than the `.ply` file because that format also stores empty normals.
-- Pruning, quantisation and the codebook each save about as much. Spatial ordering saves
-  almost nothing here.
+- The sharp room keeps 615,103 Gaussians and the blurry one 258,868, so it shrinks less: 21
+  times instead of 47. The loss is about the same, 0.14 and 0.15 dB.
+- Spatial ordering makes the file less than 2% smaller. Without it, blocks are not made of
+  neighbours: on `berlin-living`, quantisation alone loses 0.5 dB, and nearly nothing in
+  "without codebook", where the blocks are ordered.
 - Differences of about 0.03 dB between the versions with a codebook are not meaningful:
   the k-means starts from random entries.
-- **One private room**, from a blurry video of 576x768 pixels. A sharper scene may need more
-  Gaussians and shrink less.
+- These are two rooms. `myroom` is private and comes from a blurry video.
 
 To measure another scene: `python benchmarks/compression.py SCENE_FOLDER --name NAME`.
 

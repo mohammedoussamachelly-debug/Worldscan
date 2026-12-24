@@ -25,6 +25,7 @@ from worldscan.lift import fragments
 from worldscan.metrics import psnr, ssim
 from worldscan.ply import read_ply
 from worldscan.scene_folder import SceneFolder
+from worldscan.train import shrink_dataset
 
 TECHNIQUES = ("prune", "order", "quantise", "codebook", "gzip")
 
@@ -99,21 +100,25 @@ def main() -> None:
     parser.add_argument("scene", type=Path)
     parser.add_argument("--name", required=True)
     parser.add_argument("--out", type=Path, default=Path("benchmarks/results"))
+    parser.add_argument("--max-side", type=int, default=1600, help="as in training")
+    parser.add_argument("--images", type=int, help="use this many test images, evenly spread")
     args = parser.parse_args()
     scene = SceneFolder(args.scene)
     gaussians = read_ply(scene.ply).map(lambda t: t.cuda())
-    data = dataset.load(scene.dataset)
+    data = shrink_dataset(dataset.load(scene.dataset), args.max_side)
     settings = c.CompressSettings()
     start = time.perf_counter()
     weights = c.importance(
         gaussians, [data.cameras[i].resized(settings.max_side) for i in data.train_indices]
     )
+    step = max(1, len(data.test_indices) // (args.images or len(data.test_indices)))
+    shown_images = data.test_indices[::step]
     print(f"importance: {time.perf_counter() - start:.0f} s", flush=True)
 
     def measure(shown) -> dict:
         images = [
             (render(shown, data.cameras[i]), data.images[i].cuda().float() / 255)
-            for i in data.test_indices
+            for i in shown_images
         ]
         return {
             "gaussians": len(shown),
@@ -154,7 +159,7 @@ def main() -> None:
         "gpu": torch.cuda.get_device_name(),
         "settings": asdict(settings),
         "ply_bytes": scene.ply.stat().st_size,
-        "test_images": len(data.test_indices),
+        "test_images": len(shown_images),
         "ablation": ablation,
         "loading": loading,
         "curve": curve,

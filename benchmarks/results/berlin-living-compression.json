@@ -1,0 +1,167 @@
+{
+  "scene": "berlin-living",
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "settings": {
+    "keep_weight": 0.999,
+    "codebook": 16384,
+    "codebook_steps": 12,
+    "first_layer": 0.15,
+    "max_side": 800,
+    "seed": 0
+  },
+  "ply_bytes": 248001532,
+  "test_images": 19,
+  "ablation": [
+    {
+      "label": "none",
+      "bytes": 236000000,
+      "gaussians": 1000000,
+      "psnr": 27.201,
+      "ssim": 0.895
+    },
+    {
+      "label": "only prune",
+      "bytes": 145164308,
+      "gaussians": 615103,
+      "psnr": 27.191,
+      "ssim": 0.8947
+    },
+    {
+      "label": "only order",
+      "bytes": 236000000,
+      "gaussians": 1000000,
+      "psnr": 27.201,
+      "ssim": 0.895
+    },
+    {
+      "label": "only quantise",
+      "bytes": 63687824,
+      "gaussians": 1000000,
+      "psnr": 26.689,
+      "ssim": 0.8788
+    },
+    {
+      "label": "only codebook",
+      "bytes": 60949120,
+      "gaussians": 1000000,
+      "psnr": 27.083,
+      "ssim": 0.8922
+    },
+    {
+      "label": "only gzip",
+      "bytes": 204184929,
+      "gaussians": 1000000,
+      "psnr": 27.201,
+      "ssim": 0.895
+    },
+    {
+      "label": "without prune",
+      "bytes": 18550140,
+      "gaussians": 1000000,
+      "psnr": 27.077,
+      "ssim": 0.8921
+    },
+    {
+      "label": "without order",
+      "bytes": 11759513,
+      "gaussians": 615103,
+      "psnr": 27.064,
+      "ssim": 0.8918
+    },
+    {
+      "label": "without quantise",
+      "bytes": 30281151,
+      "gaussians": 615103,
+      "psnr": 27.07,
+      "ssim": 0.8918
+    },
+    {
+      "label": "without codebook",
+      "bytes": 35561106,
+      "gaussians": 615103,
+      "psnr": 27.185,
+      "ssim": 0.8947
+    },
+    {
+      "label": "without gzip",
+      "bytes": 12597253,
+      "gaussians": 615103,
+      "psnr": 27.059,
+      "ssim": 0.8918
+    },
+    {
+      "label": "all",
+      "bytes": 11571302,
+      "gaussians": 615103,
+      "psnr": 27.059,
+      "ssim": 0.8918
+    }
+  ],
+  "loading": [
+    {
+      "label": "92160 loaded",
+      "bytes": 2248885,
+      "gaussians": 92160,
+      "psnr": 22.905,
+      "ssim": 0.8077
+    },
+    {
+      "label": "276480 loaded",
+      "bytes": 5583049,
+      "gaussians": 276480,
+      "psnr": 26.012,
+      "ssim": 0.8703
+    },
+    {
+      "label": "615103 loaded",
+      "bytes": 11597072,
+      "gaussians": 615103,
+      "psnr": 27.063,
+      "ssim": 0.8917
+    }
+  ],
+  "curve": [
+    {
+      "label": "0.9999",
+      "bytes": 12596611,
+      "gaussians": 673588,
+      "psnr": 27.06,
+      "ssim": 0.892
+    },
+    {
+      "label": "0.999",
+      "bytes": 11597084,
+      "gaussians": 615103,
+      "psnr": 27.063,
+      "ssim": 0.8917
+    },
+    {
+      "label": "0.995",
+      "bytes": 9937693,
+      "gaussians": 520310,
+      "psnr": 26.982,
+      "ssim": 0.8899
+    },
+    {
+      "label": "0.99",
+      "bytes": 8813700,
+      "gaussians": 456722,
+      "psnr": 26.857,
+      "ssim": 0.8872
+    },
+    {
+      "label": "0.97",
+      "bytes": 6451097,
+      "gaussians": 324461,
+      "psnr": 26.326,
+      "ssim": 0.8768
+    },
+    {
+      "label": "0.95",
+      "bytes": 5160014,
+      "gaussians": 252872,
+      "psnr": 25.81,
+      "ssim": 0.8663
+    }
+  ]
+}
