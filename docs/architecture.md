@@ -1,6 +1,6 @@
 # Architecture
 
-Status: stage 4 (compression). The web app does not exist yet.
+Status: all five stages work.
 
 ```
 video.mp4
@@ -120,6 +120,39 @@ important Gaussians first. A worker decodes each layer and the page draws what i
 **Search still works.** The features belong to the Gaussians of `scene.ply`. The server
 keeps the number that each Gaussian of `scene.wsplat` had there, and reorders the
 highlight. It refuses to start when `scene.ply` is newer.
+
+## The web site
+
+`worldscan serve` shows many rooms. Each has its own address, `/s/<id>/`, with the same
+viewer and the same requests as `worldscan view`.
+
+**One table is the queue.** A SQLite table holds the rooms and their state. One worker thread
+takes the oldest job and runs each step as a separate `worldscan` command, so a video that
+crashes or freezes a step does not stop the site. A step is stopped after three hours. After a
+restart, unfinished jobs start again.
+
+**Without a GPU, a job pauses.** The site chooses the frames and finds the cameras, then waits
+for the owner to train on Colab and send `scene.ply` back. Where gsplat is installed, it
+trains by itself.
+
+**A link is a key.** An id has 128 random bits. Uploaded rooms are never listed, search engines
+are told to ignore them, and the browser does not send the address to other sites. The person
+who uploads gets a second secret, of which only the hash is stored. It is needed to download
+the photos, send the result or delete the room.
+
+**Videos of homes are not kept.** The video is deleted once its frames are chosen, and with it
+its sound, date and location. A failed job keeps no file. `publish` does not copy the photos,
+except for one small preview.
+
+**Uploads are not trusted.** ffmpeg may only read ordinary video files, not playlists, which
+could point to other files or addresses. Size, duration, resolution, queue length, disk space
+and requests per visitor are limited. The container has no administrator rights and can only
+write to its data volume and to `/tmp`.
+
+**What is missing for a public server.** HTTPS must come from a proxy in front of the site, and
+the name of the site must be given with `--allow-host`. Behind a proxy or Docker, all visitors
+can appear as one, so they share the request limits. There are no accounts: someone who clears
+the browser's data can no longer delete their room. Rooms do not expire.
 
 ## Conventions
 

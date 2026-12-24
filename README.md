@@ -24,8 +24,33 @@ Scene made from "berlin" of the [Zip-NeRF dataset](https://smerf-3d.github.io) (
 | 1 | Phone video to 3D scene (COLMAP, gsplat) | Done |
 | 2 | WebGPU viewer written from scratch | Done |
 | 3 | Text search (SAM 2, OpenCLIP) | Done |
-| 4 | Scene compression, shown while it loads | In progress |
-| 5 | Web app, demo and documentation | Not started |
+| 4 | Scene compression, shown while it loads | Done |
+| 5 | Web site with gallery, uploads and private links | Done |
+
+## Run the web site
+
+With [Docker](https://docs.docker.com/get-started/get-docker/), and no graphics card:
+
+```
+docker compose -f docker/compose.yaml up --build
+```
+
+Open http://localhost:8000. If that port is taken, set the variable `PORT` to another one.
+Visitors can upload a video of a room and follow its progress. The site finds the cameras;
+training needs an NVIDIA GPU, so the page then gives a `bundle.zip` for the
+[Colab notebook](notebooks/01_train_colab.ipynb) and takes the trained `scene.ply` back.
+Such a room can be visited, but not searched: that needs `worldscan index` on a GPU.
+
+An uploaded room is not listed. Whoever has its link can see it, and only the browser that
+uploaded it can delete it. To put a finished scene folder in the public gallery:
+
+```
+docker run --rm -v worldscan_data:/data -v "/full/path/to/scene:/scene:ro" worldscan publish /scene --data /data --title "My room"
+```
+
+The site only listens on your own computer. Read [the limits](docs/architecture.md#the-web-site)
+before opening it to others. Without Docker, use `worldscan serve --uploads` after the
+installation described under "Search a scene".
 
 ## Walk through a scene
 
