@@ -30,7 +30,7 @@ relies on. An entry is added in the same pull request as the dependency.
 | Dataset | Terms | How it is used |
 |---|---|---|
 | [Mip-NeRF 360](https://jonbarron.info/mipnerf360/) | No licence stated on the project page | Metrics only. Images and scenes made from them are never redistributed |
-| Zip-NeRF scene `berlin`, from [Google Research](https://smerf-3d.github.io) (Barron et al. 2023; Duckworth et al. 2024) | CC BY 4.0 | 293 photos of one room, for the public demo. The credit must stay visible wherever the scene is shown. Changed: turned into Gaussians |
+| Zip-NeRF scene `berlin`, from [Google Research](https://smerf-3d.github.io) (Barron et al. 2023; Duckworth et al. 2024) | CC BY 4.0 | 293 photos of one room, for the public demo and `docs/demo.webp`. The credit must stay visible wherever the scene is shown. Changed: turned into Gaussians |
 
 ## Deliberately not used
 

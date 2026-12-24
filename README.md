@@ -3,6 +3,12 @@
 Film a room with a phone, turn it into a 3D Gaussian Splatting scene, walk
 through it in the browser, and search it with text ("red chair").
 
+![Walking through a living room in the browser. A search for "guitar" flies to a small guitar on a shelf, and one for "bicycle" flies to a bicycle.](docs/demo.webp)
+
+*The real viewer, recorded frame by frame. The room is made from 293 photos, not from a video.
+Scene made from "berlin" of the [Zip-NeRF dataset](https://smerf-3d.github.io) (Google Research),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: turned into 3D Gaussians.*
+
 > **Status: early development.** Reconstruction works on a public benchmark scene
 > and on two videos: a sample phone video and a low-resolution video of a room
 > ([measured results](benchmarks/README.md)). The browser viewer draws a
