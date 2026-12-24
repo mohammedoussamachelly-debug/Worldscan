@@ -38,8 +38,8 @@ docker compose -f docker/compose.yaml up --build
 Open http://localhost:8000. If that port is taken, set the variable `PORT` to another one.
 Visitors can upload a video of a room and follow its progress. The site finds the cameras;
 training needs an NVIDIA GPU, so the page then gives a `bundle.zip` for the
-[Colab notebook](notebooks/01_train_colab.ipynb) and takes the trained `scene.ply` back.
-Such a room can be visited, but not searched: that needs `worldscan index` on a GPU.
+[Colab notebook](notebooks/01_train_colab.ipynb) and takes its `result.zip` back:
+the trained room and its search index. The room can then be visited and searched, without a GPU.
 
 An uploaded room is not listed. Whoever has its link can see it, and only the browser that
 uploaded it can delete it. To put a finished scene folder in the public gallery:

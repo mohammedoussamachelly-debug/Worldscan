@@ -132,8 +132,9 @@ crashes or freezes a step does not stop the site. A step is stopped after three 
 restart, unfinished jobs start again.
 
 **Without a GPU, a job pauses.** The site chooses the frames and finds the cameras, then waits
-for the owner to train on Colab and send `scene.ply` back. Where gsplat is installed, it
-trains by itself.
+for the owner to train on Colab and send `result.zip` back: the scene and its search index.
+Both are checked against each other and against the cameras of the room. Where gsplat is
+installed, the site trains by itself.
 
 **A link is a key.** An id has 128 random bits. Uploaded rooms are never listed, search engines
 are told to ignore them, and the browser does not send the address to other sites. The person
