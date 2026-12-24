@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WorldScan</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/site.css" />
+    <script type="module" src="/src/site.ts"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/">WorldScan</a>
+    </header>
+
+    <main id="home" hidden>
+      <h1>Walk through real rooms, and search them</h1>
+      <p class="lead">Each room was rebuilt in 3D from ordinary photos or a phone video. Open one, walk around, and
+        type what you are looking for.</p>
+      <ul id="rooms" class="rooms"></ul>
+      <p id="none" hidden>No room has been published here yet.</p>
+
+      <section id="mine" hidden>
+        <h2>Your rooms</h2>
+        <p>Remembered by this browser only. Anyone you give a link to can see that room.</p>
+        <ul id="own"></ul>
+      </section>
+
+      <section id="upload" hidden>
+        <h2>Add your room</h2>
+        <p>Film for 30 to 90 seconds with the lights on. Walk slowly around the room, and point at furniture rather
+          than at bare walls, mirrors or windows.</p>
+        <form id="form">
+          <label for="title">Name of the room</label>
+          <input id="title" required maxlength="80" autocomplete="off" />
+          <label for="video">Video</label>
+          <input id="video" type="file" accept="video/*,.mkv" required />
+          <button>Upload</button>
+          <progress id="sent" max="1" value="0" hidden aria-label="Upload"></progress>
+          <p id="problem" class="problem" role="alert"></p>
+        </form>
+        <p class="note">The video is deleted, with its sound, date and place, as soon as its frames are chosen. The room
+          is not listed in the gallery. You can delete it at any time from this browser.</p>
+      </section>
+    </main>
+
+    <main id="status" hidden>
+      <h1 id="name"></h1>
+      <p id="now" class="lead" role="status"></p>
+      <ol id="steps" class="steps" hidden></ol>
+
+      <section id="train" hidden>
+        <h2>One step needs a graphics card</h2>
+        <ol>
+          <li><button type="button" id="bundle">Download bundle.zip</button> <span id="fetched" role="status"></span></li>
+          <li>Open <a target="_blank" rel="noopener"
+              href="https://colab.research.google.com/github/mohammedoussamachelly-debug/Worldscan/blob/main/notebooks/01_train_colab.ipynb">the
+              training notebook</a> on Google Colab and follow it. It gives you a
+            <code>result.zip</code>: the 3D room, and what is needed to search it.</li>
+          <li><label for="result">Add that <code>result.zip</code> here:</label>
+            <input id="result" type="file" accept=".zip,.ply" />
+            <progress id="returned" max="1" value="0" hidden aria-label="Upload"></progress></li>
+        </ol>
+        <p id="trouble" class="problem" role="alert"></p>
+      </section>
+
+      <p id="manage" hidden><button type="button" id="delete" class="quiet">Delete this room</button></p>
+      <p><a href="/">All rooms</a></p>
+    </main>
+    <noscript>This site needs JavaScript.</noscript>
+  </body>
+</html>

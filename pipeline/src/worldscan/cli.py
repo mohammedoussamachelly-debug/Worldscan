@@ -135,6 +135,54 @@ def view_command(scene: Scene, port: int = 8000) -> None:
     uvicorn.run(app_, host="127.0.0.1", port=port, log_level="warning")
 
 
+Data = Annotated[Path, typer.Option("--data", help="Folder that holds the rooms of the site.")]
+
+
+@app.command("publish")
+def publish_command(
+    scene: Scene,
+    title: Annotated[str, typer.Option(help="Name shown in the gallery.")],
+    data: Data = Path("runs/site"),
+    credit: Annotated[str | None, typer.Option(help="Author and licence of the photos.")] = None,
+    credit_url: Annotated[str | None, typer.Option(help="Where the photos come from.")] = None,
+) -> None:
+    """Copy a scene to the gallery of the web site. Everyone who can open the site sees it."""
+    from worldscan import library
+
+    room = library.publish(library.Library(data), SceneFolder(scene), title, credit, credit_url)
+    print(f"In the gallery, at /s/{room.id}/")
+
+
+@app.command("serve")
+def serve_command(
+    data: Data = Path("runs/site"),
+    uploads: Annotated[bool, typer.Option(help="Let visitors upload videos.")] = False,
+    demo: Annotated[
+        bool, typer.Option(help="Download an example room (390 MB) and prepare search.")
+    ] = False,
+    host: Annotated[str, typer.Option(help="Address to listen on.")] = "127.0.0.1",
+    port: int = 8000,
+    allow_host: Annotated[
+        list[str] | None, typer.Option(help="Name of the site, such as rooms.example.org.")
+    ] = None,
+) -> None:
+    """Run the web site: gallery, uploads and private links."""
+    import uvicorn
+
+    from worldscan import library, server, site
+    from worldscan.demo import Demo
+
+    if not (server.VIEWER / "site.html").exists():
+        raise WorldScanError("The viewer is not built. In viewer/: npm install, npm run build.")
+    rooms = library.Library(data)
+    settings = site.SiteSettings(uploads=uploads, hosts=tuple(allow_host or ()))
+    worker = library.Worker(rooms) if uploads else None
+    example = Demo(rooms) if demo else None
+    print(f"Open http://localhost:{port}", flush=True)
+    app_ = site.create_site(rooms, server.VIEWER, settings, worker=worker, demo=example)
+    uvicorn.run(app_, host=host, port=port, log_level="warning")
+
+
 @app.command("bundle")
 def bundle_command(scene: Scene) -> None:
     """Pack the scene into bundle.zip, for Colab."""

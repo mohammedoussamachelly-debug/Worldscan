@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import time
+import zipfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -75,6 +76,29 @@ def load(path: Path) -> Index:
             basis=torch.from_numpy(file["basis"]).float(),
             best_camera=torch.from_numpy(file["best_camera"].astype(np.int64)),
         )
+
+
+def load_untrusted(path: Path, gaussians: int, cameras: int) -> Index:
+    """Read an index that someone sent, and check that it belongs to this scene."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            if any(part.compress_type != zipfile.ZIP_STORED for part in archive.infolist()):
+                raise WorldScanError("the search index is compressed")  # could unpack to anything
+        index = load(path)
+    except (KeyError, ValueError, TypeError, OSError, EOFError, MemoryError, zipfile.BadZipFile):
+        raise WorldScanError("the search index is damaged") from None
+    features, basis, best = index.features, index.basis, index.best_camera
+    if features.ndim != 2 or basis.ndim != 2 or best.ndim != 1:
+        raise WorldScanError("the search index is damaged")
+    if len(features) != gaussians or len(best) != gaussians:
+        raise WorldScanError("the search index was made for another scene.ply")
+    if gaussians and not 0 <= int(best.min()) <= int(best.max()) < cameras:
+        raise WorldScanError("the search index was made for another video")
+    if features.shape[1] != basis.shape[1] or not (
+        torch.isfinite(features).all() and torch.isfinite(basis).all()
+    ):
+        raise WorldScanError("the search index is damaged")
+    return index
 
 
 def describe(

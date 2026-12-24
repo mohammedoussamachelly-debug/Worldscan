@@ -60,12 +60,23 @@ def _fingerprint(images: Path, names: list[str], settings: PoseSettings) -> str:
     return hashlib.sha256(json.dumps([photos, options]).encode()).hexdigest()
 
 
+def _threads(wanted: int, each_mb: int) -> int:
+    """Fewer threads when they would not fit in the free memory, as in a small container."""
+    threads = min(wanted, os.cpu_count() or 1)
+    try:
+        lines = Path("/proc/meminfo").read_text().splitlines()
+        free = next(int(line.split()[1]) for line in lines if line.startswith("MemAvailable:"))
+    except (OSError, StopIteration):
+        return threads  # not Linux
+    return max(1, min(threads, free // 1024 // each_mb))
+
+
 def _match(database: Path, images: Path, names: list[str], settings: PoseSettings) -> int:
     """Find and match features. Returns the number of image pairs that really overlap."""
     pycolmap.set_random_seed(settings.seed)
     extraction = pycolmap.FeatureExtractionOptions()
     extraction.sift.max_num_features = settings.max_features
-    extraction.num_threads = min(settings.extraction_threads, os.cpu_count() or 1)
+    extraction.num_threads = _threads(settings.extraction_threads, 1024)
     # One phone and one zoom level: sharing one camera makes the estimate much more stable.
     pycolmap.extract_features(
         database, images, names, camera_mode=pycolmap.CameraMode.SINGLE,
@@ -78,7 +89,7 @@ def _match(database: Path, images: Path, names: list[str], settings: PoseSetting
     pairing = pycolmap.ImportedPairingOptions()
     pairing.match_list_path = pair_list
     matching = pycolmap.FeatureMatchingOptions()
-    matching.num_threads = min(settings.matching_threads, os.cpu_count() or 1)
+    matching.num_threads = _threads(settings.matching_threads, 256)
     pycolmap.match_image_pairs(database, matching_options=matching, pairing_options=pairing)
     with pycolmap.Database.open(database) as opened:
         _, inliers = opened.read_two_view_geometry_num_inliers()

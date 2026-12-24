@@ -17,9 +17,10 @@ relies on. An entry is added in the same pull request as the dependency.
 | [CLIP ViT-B/16, LAION-2B](https://huggingface.co/laion/CLIP-ViT-B-16-laion2B-s34B-b88K), weights | revision `7288da5` | MIT | Compares regions with texts. Downloaded when used |
 | [Transformers](https://github.com/huggingface/transformers) | 5.27.1 | Apache-2.0 | Runs SAM 2 |
 | [OpenCLIP](https://github.com/mlfoundations/open_clip) | 4.3.0 | MIT-style | Runs CLIP |
-| [FastAPI](https://github.com/fastapi/fastapi), [Uvicorn](https://github.com/encode/uvicorn) | 0.168.4, 0.58.0 | MIT, BSD-3-Clause | Local server |
+| [FastAPI](https://github.com/fastapi/fastapi), [Uvicorn](https://github.com/encode/uvicorn) | 0.168.4, 0.58.0 | MIT, BSD-3-Clause | Local server and web site |
 | [Typer](https://github.com/fastapi/typer) | 0.15 or later | MIT | Command line |
-| [FFmpeg](https://ffmpeg.org) | installed by the user | LGPL or GPL, depending on the build | Run as a separate program, never linked or shipped |
+| [FFmpeg](https://ffmpeg.org) | installed by the user, or by the Dockerfile from Debian | LGPL or GPL, depending on the build | Run as a separate program, never linked. The repository does not contain it, but an image built with the Dockerfile does (GPL build): keep that in mind before sharing an image |
+| [Python](https://hub.docker.com/_/python) and [Node](https://hub.docker.com/_/node) images, Debian | 3.13, 24 | PSF, MIT, various | Base of the Docker image. Node only builds the viewer |
 | pytest, Ruff, HTTPX | 9.2.0, 0.17.8, 0.29.0 | MIT, MIT, BSD-3-Clause | Development only |
 | TypeScript, Playwright | 7.1.2, 1.66.1 | Apache-2.0 | Development only. The viewer itself has no runtime dependency |
 | Vite, Vitest, @types/node | 8.4.5, 5.1.2, 26.6.12 | MIT | Development only |

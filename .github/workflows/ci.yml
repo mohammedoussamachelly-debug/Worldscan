@@ -53,7 +53,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install -e ../pipeline
+          python -m pip install -e "../pipeline[dev]"
       - name: Check, test and build
         run: |
           npm test
@@ -63,3 +63,23 @@ jobs:
         env:
           SOFTWARE_GPU: "1"
           PYTHON: python
+      - name: Visit the web site as a user would
+        run: npm run test:site
+        env:
+          SOFTWARE_GPU: "1"
+          PYTHON: python
+
+  docker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build, start and wait until it answers
+        run: |
+          docker compose -f docker/compose.yaml up --build --detach --wait --wait-timeout 120
+          curl --fail --silent http://localhost:8000/api/site
+      - name: Turn a video into a bundle inside the container
+        run: |
+          docker compose -f docker/compose.yaml exec -T web python - < docker/check.py
+      - name: Show the log
+        if: failure()
+        run: docker compose -f docker/compose.yaml logs

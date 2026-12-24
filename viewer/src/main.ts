@@ -2,7 +2,7 @@ import { Controls } from "./controls";
 import { openDevice, Renderer } from "./gpu/renderer";
 import type { LoaderReply, LoaderRequest } from "./loader.worker";
 import { SceneError, type SceneInfo, type ScenePart } from "./ply";
-import { type Answer, search, servedScene } from "./search";
+import { type Answer, search, type ServedScene, servedScene } from "./search";
 import { type CameraEntry, flight, viewFromEntry, Walker } from "./view";
 
 const find = <T extends Element>(selector: string) => document.querySelector<T>(selector)!;
@@ -222,10 +222,21 @@ function start({ device }: { device: GPUDevice }): void {
 
 ready.then(start, (error: Error) => say(error.message));
 
-/** With `worldscan view`, the scene comes from the server and can be searched. */
+/** On the web site: a way back, the name of the room, and the credit its licence asks for. */
+function introduce({ name, credit, credit_url }: ServedScene): void {
+  if (location.pathname.startsWith("/s/")) find<HTMLElement>("#home").hidden = false;
+  document.title = `${name} · WorldScan`;
+  const link = find<HTMLAnchorElement>("#credit");
+  link.hidden = !credit;
+  link.textContent = credit ?? "";
+  if (credit_url) link.href = credit_url;
+}
+
+/** With `worldscan view` or on the web site, the scene comes from the server and can be searched. */
 async function openServed(): Promise<void> {
   const served = await servedScene();
   if (!served) return;
+  introduce(served);
   say(`Loading ${served.name}…`);
   try {
     const reply = await fetch("api/cameras.json");
