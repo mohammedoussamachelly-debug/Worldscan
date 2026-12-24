@@ -11,6 +11,7 @@
     "check": "tsc",
     "test": "vitest run",
     "test:gpu": "playwright test --project=gpu",
+    "test:site": "playwright test --project=site",
     "bench": "playwright test --project=bench"
   },
   "devDependencies": {
