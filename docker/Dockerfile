@@ -20,7 +20,7 @@ COPY --from=viewer /app/viewer/dist viewer/dist
 # Videos come from strangers, so nothing here runs as the administrator.
 RUN useradd --uid 10001 --no-create-home worldscan && install -d -o worldscan /data
 USER worldscan
-# The text model (about 600 MB) is downloaded at the first search and kept with the rooms.
+# The text model (about 600 MB) is downloaded once and kept with the rooms.
 ENV HF_HOME=/data/models PYTHONDONTWRITEBYTECODE=1
 VOLUME /data
 EXPOSE 8000

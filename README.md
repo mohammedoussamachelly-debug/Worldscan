@@ -35,11 +35,25 @@ With [Docker](https://docs.docker.com/get-started/get-docker/), and no graphics 
 docker compose -f docker/compose.yaml up --build
 ```
 
-Open http://localhost:8000. If that port is taken, set the variable `PORT` to another one.
-Visitors can upload a video of a room and follow its progress. The site finds the cameras;
-training needs an NVIDIA GPU, so the page then gives a `bundle.zip` for the
-[Colab notebook](notebooks/01_train_colab.ipynb) and takes its `result.zip` back:
-the trained room and its search index. The room can then be visited and searched, without a GPU.
+Open http://localhost:8000. The first start downloads an example room (390 MB) and the search
+model (600 MB). The room appears first; search works a
+few minutes later. Open the room, walk around, and search for "guitar" or "bicycle". If port 8000 is
+taken, set the variable `PORT` to another one.
+
+### Use your own room
+
+This takes longer: training needs an NVIDIA GPU, which Google Colab lends for free, with limits.
+You need a Google account and about 6 GB of free space on Google Drive.
+
+1. Film a room for 30 to 90 seconds, walking slowly, with the lights on.
+2. On the site, upload the video. When the cameras are found, download `bundle.zip`.
+3. The first time only: run [the setup notebook](https://colab.research.google.com/github/mohammedoussamachelly-debug/Worldscan/blob/main/notebooks/00_gsplat_colab_test.ipynb)
+   on Colab, with a T4 GPU.
+4. In Google Drive, put `bundle.zip` in `worldscan/scenes/myroom/`.
+5. Open [the training notebook](https://colab.research.google.com/github/mohammedoussamachelly-debug/Worldscan/blob/main/notebooks/01_train_colab.ipynb)
+   on Colab, with a T4 GPU. Set `SCENE = "myroom"` and choose *Run all*. It trains the room and
+   makes it searchable.
+6. Download `result.zip` from the same Drive folder and add it on the page of your room.
 
 An uploaded room is not listed. Whoever has its link can see it, and only the browser that
 uploaded it can delete it. To put a finished scene folder in the public gallery:

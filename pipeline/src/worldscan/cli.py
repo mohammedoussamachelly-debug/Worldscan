@@ -157,6 +157,9 @@ def publish_command(
 def serve_command(
     data: Data = Path("runs/site"),
     uploads: Annotated[bool, typer.Option(help="Let visitors upload videos.")] = False,
+    demo: Annotated[
+        bool, typer.Option(help="Download an example room (390 MB) and prepare search.")
+    ] = False,
     host: Annotated[str, typer.Option(help="Address to listen on.")] = "127.0.0.1",
     port: int = 8000,
     allow_host: Annotated[
@@ -167,14 +170,16 @@ def serve_command(
     import uvicorn
 
     from worldscan import library, server, site
+    from worldscan.demo import Demo
 
     if not (server.VIEWER / "site.html").exists():
         raise WorldScanError("The viewer is not built. In viewer/: npm install, npm run build.")
     rooms = library.Library(data)
     settings = site.SiteSettings(uploads=uploads, hosts=tuple(allow_host or ()))
     worker = library.Worker(rooms) if uploads else None
+    example = Demo(rooms) if demo else None
     print(f"Open http://localhost:{port}", flush=True)
-    app_ = site.create_site(rooms, server.VIEWER, settings, worker=worker)
+    app_ = site.create_site(rooms, server.VIEWER, settings, worker=worker, demo=example)
     uvicorn.run(app_, host=host, port=port, log_level="warning")
 
 

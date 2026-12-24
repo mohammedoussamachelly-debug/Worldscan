@@ -6,6 +6,12 @@ interface GalleryRoom {
   credit: string | null;
   credit_url: string | null;
 }
+interface Site {
+  uploads: boolean;
+  max_video_bytes: number;
+  demo: "downloading" | "ready" | "failed" | null;
+  rooms: GalleryRoom[];
+}
 interface Status {
   title: string;
   state: "queued" | "working" | "waiting" | "ready" | "failed";
@@ -123,6 +129,22 @@ function showOwn(): void {
   );
 }
 
+/** Shows the rooms, and the example room as soon as the server has downloaded it. */
+function showGallery(site: Site): void {
+  find("#rooms").replaceChildren(...site.rooms.map(card));
+  const loading = site.demo === "downloading";
+  find("#none").hidden = site.rooms.length > 0 && !loading;
+  if (loading) find("#none").textContent = "An example room is being downloaded (390 MB). It will appear here by itself.";
+  else if (site.demo === "failed" && !site.rooms.length)
+    find("#none").textContent = "The example room could not be downloaded. Restart the site to try again.";
+  else find("#none").textContent = "No room has been published here yet.";
+  if (!loading) return;
+  setTimeout(async () => {
+    const reply = await fetch("/api/site").catch(() => undefined);
+    showGallery(reply?.ok ? await reply.json() : site);
+  }, 3000);
+}
+
 async function home(): Promise<void> {
   find("#home").hidden = false;
   showOwn();
@@ -132,9 +154,8 @@ async function home(): Promise<void> {
     find("#none").hidden = false;
     return;
   }
-  const site: { uploads: boolean; max_video_bytes: number; rooms: GalleryRoom[] } = await reply.json();
-  find("#rooms").replaceChildren(...site.rooms.map(card));
-  find("#none").hidden = site.rooms.length > 0;
+  const site: Site = await reply.json();
+  showGallery(site);
   find("#upload").hidden = !site.uploads;
   const button = find<HTMLButtonElement>("#form button");
   find("#form").addEventListener("submit", async (event) => {

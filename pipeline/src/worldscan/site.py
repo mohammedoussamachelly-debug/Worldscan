@@ -21,6 +21,7 @@ from worldscan import bundle as bundles
 from worldscan import index as indexes
 from worldscan import library as rooms
 from worldscan.dataset import read_cameras
+from worldscan.demo import Demo
 from worldscan.errors import WorldScanError
 from worldscan.library import Library, Worker
 from worldscan.ply import PlyError, read_ply
@@ -154,6 +155,7 @@ def create_site(
     settings: SiteSettings | None = None,
     *,
     worker: Worker | None = None,
+    demo: Demo | None = None,
     clip: Callable | None = None,
 ) -> FastAPI:
     settings = settings or SiteSettings()
@@ -163,6 +165,8 @@ def create_site(
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         if worker:
             worker.start()
+        if demo:
+            demo.start(engines.get)
         yield
         if worker:
             await run_in_threadpool(worker.stop)
@@ -214,6 +218,7 @@ def create_site(
         return {
             "uploads": settings.uploads,
             "max_video_bytes": settings.max_video_bytes,
+            "demo": demo.state if demo else None,
             "rooms": found,
         }
 
@@ -298,6 +303,8 @@ def create_site(
 
     def visited(request: Request, room: Annotated[Room, Depends(ready)]) -> Room:
         if request.url.path.endswith("/api/search"):
+            if demo and demo.preparing:  # else the visitor would wait minutes for an answer
+                raise HTTPException(503, "Search is still being prepared.", {"Retry-After": "30"})
             limit_search(request)
         return room
 

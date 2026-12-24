@@ -136,6 +136,10 @@ for the owner to train on Colab and send `result.zip` back: the scene and its se
 Both are checked against each other and against the cameras of the room. Where gsplat is
 installed, the site trains by itself.
 
+**An example room comes with the site.** With `--demo`, the site downloads a finished room from a
+GitHub release at the first start, checks its SHA-256, and loads the text model. This happens in
+the background, and the site works without it when the download fails.
+
 **A link is a key.** An id has 128 random bits. Uploaded rooms are never listed, search engines
 are told to ignore them, and the browser does not send the address to other sites. The person
 who uploads gets a second secret, of which only the hash is stored. It is needed to download

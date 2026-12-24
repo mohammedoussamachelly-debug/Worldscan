@@ -6,7 +6,7 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
     image: worldscan
-    command: ["serve", "--host", "0.0.0.0", "--data", "/data", "--uploads"]
+    command: ["serve", "--host", "0.0.0.0", "--data", "/data", "--uploads", "--demo"]
     ports:
       - "127.0.0.1:${PORT:-8000}:8000" # this computer only
     volumes:

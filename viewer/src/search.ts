@@ -49,6 +49,8 @@ export function decodeBits(text: string): Uint32Array<ArrayBuffer> {
 export async function search(query: string, signal: AbortSignal): Promise<Answer> {
   const reply = await fetch(`api/search?q=${encodeURIComponent(query)}`, { signal });
   if (reply.status === 429) throw new Error("Too many searches. Wait a minute and try again.");
+  if (reply.status === 503)
+    throw new Error("Search is still being prepared (a 600 MB download). Look around, and try again in a few minutes.");
   if (!reply.ok) throw new Error("The search did not work. Is the server still running?");
   const answer = await reply.json();
   return { ...answer, highlight: decodeBits(answer.highlight) };

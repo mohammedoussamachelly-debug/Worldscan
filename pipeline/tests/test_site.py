@@ -19,7 +19,7 @@ from test_server import FakeClip
 from test_server import scene as scene  # the fixture
 
 import textured_room
-from worldscan import bundle, compress, frames, library
+from worldscan import bundle, compress, demo, frames, library
 from worldscan.errors import WorldScanError
 from worldscan.index import load, save
 from worldscan.library import Library, Worker
@@ -35,13 +35,13 @@ def rooms(tmp_path) -> Library:
     return Library(tmp_path / "site")
 
 
-def visit(rooms: Library, tmp_path, **settings) -> TestClient:
+def visit(rooms: Library, tmp_path, demo=None, **settings) -> TestClient:
     viewer = tmp_path / "dist"
     viewer.mkdir(exist_ok=True)
     for name in ("index", "site"):
         (viewer / f"{name}.html").write_text(name)
     options = SiteSettings(**{"uploads": True, "min_free_bytes": 0, **settings})
-    app = create_site(rooms, viewer, options, clip=FakeClip)
+    app = create_site(rooms, viewer, options, clip=FakeClip, demo=demo)
     return TestClient(app, base_url="http://localhost")
 
 
@@ -347,3 +347,37 @@ def test_the_worker_turns_a_video_into_a_bundle_and_deletes_the_video(rooms, tmp
     assert room.state == "waiting", room.error
     files = {p.name for p in rooms.scene(room_id).root.iterdir()}
     assert files == {"bundle.zip", "dataset", "manifest.json", "preview.jpg"}
+
+
+def test_the_example_room_is_installed_once_and_can_be_searched(rooms, scene, tmp_path):
+    source = SceneFolder(tmp_path / "made")
+    shutil.copytree(scene.root, source.root)
+    (source.dataset / "images").mkdir()
+    for camera in compress.read_cameras(source.dataset):
+        cv2.imwrite(str(source.dataset / "images" / camera.name), np.zeros((60, 80, 3), np.uint8))
+    compress.run(source)
+    packed = tmp_path / "demo.zip"
+    digest, warmed = demo.pack(source, packed), []
+
+    wrong = demo.Demo(rooms, packed.as_uri(), "0" * 64)
+    assert wrong.state == "downloading"
+    wrong.run(warmed.append)
+    assert wrong.state == "failed" and not warmed and rooms.public() == []
+    assert list((rooms.root / "rooms").iterdir()) == []
+
+    for _ in range(2):  # the second time, it is there already
+        example = demo.Demo(rooms, packed.as_uri(), digest)
+        example.run(warmed.append)
+        packed.unlink(missing_ok=True)
+        assert example.state == "ready"
+    assert warmed == [demo.ID] * 2
+    waiting = visit(rooms, tmp_path, demo=demo.Demo(rooms))  # not started
+    assert waiting.get("/api/site").json()["demo"] == "ready"
+    assert waiting.get(f"/s/{demo.ID}/api/search?q=blue+table").status_code == 503
+    client = visit(rooms, tmp_path, demo=example)
+    [listed] = client.get("/api/site").json()["rooms"]
+    assert "CC BY 4.0" in listed["credit"]
+    assert client.get(f"/api/rooms/{demo.ID}/preview.jpg").status_code == 200
+    described = client.get(f"/s/{demo.ID}/api/scene").json()
+    assert described["file"] == "scene.wsplat" and described["search"]
+    assert client.get(f"/s/{demo.ID}/api/search?q=blue+table").json()["matches"]
