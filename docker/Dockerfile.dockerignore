@@ -1,0 +1,12 @@
+# Only what the image needs: never the scenes, the videos or the private notes.
+*
+!viewer
+!pipeline
+**/node_modules
+**/dist
+**/test-results
+**/fixture
+**/__pycache__
+**/*.egg-info
+**/.pytest_cache
+**/.ruff_cache
