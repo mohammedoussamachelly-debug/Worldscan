@@ -19,6 +19,8 @@ export interface Answer {
 
 export interface ServedScene {
   name: string;
+  /** scene.wsplat when it exists, else scene.ply. */
+  file: string;
   search: boolean;
 }
 

@@ -5,16 +5,24 @@ export class SceneError extends Error {}
 /** Floats per Gaussian in `splats`: position 3, opacity 1, covariance xx xy xz yy yz zz. */
 export const SPLAT_FLOATS = 10;
 
-export interface Scene {
+export interface SceneInfo {
   count: number;
   /** Colour coefficients per channel: 1, 4, 9 or 16. */
   coefficients: number;
-  splats: Float32Array<ArrayBuffer>;
-  /** 16-bit floats, two per word: r, g, b of coefficient 0, then of coefficient 1... */
-  colours: Uint32Array<ArrayBuffer>;
   /** Typical distance from the centre of the scene. Sets the walking speed. */
   radius: number;
 }
+
+export interface SceneData {
+  splats: Float32Array<ArrayBuffer>;
+  /** 16-bit floats, two per word: r, g, b of coefficient 0, then of coefficient 1... */
+  colours: Uint32Array<ArrayBuffer>;
+}
+
+export type Scene = SceneInfo & SceneData;
+
+/** Some Gaussians of a scene, starting at number `first`. */
+export type ScenePart = SceneData & { first: number };
 
 export const colourWords = (coefficients: number) => Math.ceil((coefficients * 3) / 2);
 
@@ -87,7 +95,31 @@ export function toHalf(value: number): number {
   return sign | (kept + up);
 }
 
-function medianRadius(splats: Float32Array, count: number): number {
+/**
+ * Store Gaussian i the way the GPU reads it.
+ * v: position 3, opacity 0..1, logarithms of the scales 3, rotation w x y z.
+ */
+export function writeSplat(splats: Float32Array, i: number, v: ArrayLike<number>): void {
+  const at = i * SPLAT_FLOATS;
+  for (let k = 0; k < 4; k++) splats[at + k] = v[k]!;
+  const [sx, sy, sz] = [Math.exp(2 * v[4]!), Math.exp(2 * v[5]!), Math.exp(2 * v[6]!)];
+  const n = Math.hypot(v[7]!, v[8]!, v[9]!, v[10]!) || 1;
+  const [w, x, y, z] = [v[7]! / n, v[8]! / n, v[9]! / n, v[10]! / n];
+  const m = [
+    1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y),
+    2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x),
+    2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y),
+  ]; // prettier-ignore
+  let out = at + 4;
+  for (let r = 0; r < 3; r++)
+    for (let c = r; c < 3; c++)
+      splats[out++] =
+        m[r * 3]! * m[c * 3]! * sx +
+        m[r * 3 + 1]! * m[c * 3 + 1]! * sy +
+        m[r * 3 + 2]! * m[c * 3 + 2]! * sz;
+}
+
+export function medianRadius(splats: Float32Array, count: number): number {
   const step = Math.max(1, Math.floor(count / 10_000));
   const axes: number[][] = [[], [], []];
   for (let i = 0; i < count; i += step)
@@ -140,26 +172,8 @@ export function parsePly(buffer: ArrayBuffer): Scene {
     }
     if (!Number.isFinite(sum)) throw new SceneError(`Gaussian ${i} has an invalid value.`);
 
-    const at = i * SPLAT_FLOATS;
-    splats[at] = v[0]!;
-    splats[at + 1] = v[1]!;
-    splats[at + 2] = v[2]!;
-    splats[at + 3] = 1 / (1 + Math.exp(-v[3]!));
-    const [sx, sy, sz] = [Math.exp(2 * v[4]!), Math.exp(2 * v[5]!), Math.exp(2 * v[6]!)];
-    const n = Math.hypot(v[7]!, v[8]!, v[9]!, v[10]!) || 1;
-    const [w, x, y, z] = [v[7]! / n, v[8]! / n, v[9]! / n, v[10]! / n];
-    const m = [
-      1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y),
-      2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x),
-      2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y),
-    ]; // prettier-ignore
-    let out = at + 4;
-    for (let r = 0; r < 3; r++)
-      for (let c = r; c < 3; c++)
-        splats[out++] =
-          m[r * 3]! * m[c * 3]! * sx +
-          m[r * 3 + 1]! * m[c * 3 + 1]! * sy +
-          m[r * 3 + 2]! * m[c * 3 + 2]! * sz;
+    v[3] = 1 / (1 + Math.exp(-v[3]!));
+    writeSplat(splats, i, v);
   }
   return { count, coefficients, splats, colours, radius: medianRadius(splats, count) };
 }

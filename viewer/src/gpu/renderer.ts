@@ -1,4 +1,4 @@
-import { colourWords, type Scene, SceneError, SPLAT_FLOATS } from "../ply";
+import { colourWords, type SceneInfo, SceneError, type ScenePart, SPLAT_FLOATS } from "../ply";
 import type { View } from "../view";
 import drawSource from "./draw.wgsl?raw";
 import projectSource from "./project.wgsl?raw";
@@ -53,6 +53,9 @@ export class Renderer {
   private readonly arguments: GPUBuffer;
   private readonly highlighted: GPUBuffer;
   private highlighting = false;
+  private readonly splats: GPUBuffer;
+  private readonly colours: GPUBuffer;
+  private loaded = 0;
   private readonly projectGroup: GPUBindGroup;
   private readonly drawGroup: GPUBindGroup;
   private readonly queries: { set: GPUQuerySet; resolve: GPUBuffer; read: GPUBuffer } | undefined;
@@ -60,11 +63,10 @@ export class Renderer {
 
   private constructor(
     private readonly device: GPUDevice,
-    private readonly scene: { count: number; coefficients: number },
+    private readonly scene: SceneInfo,
     private readonly pipelines: Pipelines,
     private readonly sorter: RadixSorter,
     private readonly imageFormat: ImageFormat,
-    data: Scene,
   ) {
     const buffer = (size: number, usage: number) => {
       const made = device.createBuffer({ size, usage });
@@ -73,14 +75,13 @@ export class Renderer {
     };
     const { STORAGE, UNIFORM, COPY_DST, COPY_SRC, INDIRECT, QUERY_RESOLVE, MAP_READ } =
       GPUBufferUsage;
-    const splats = buffer(data.splats.byteLength, STORAGE | COPY_DST);
-    const colours = buffer(data.colours.byteLength, STORAGE | COPY_DST);
-    device.queue.writeBuffer(splats, 0, data.splats);
-    device.queue.writeBuffer(colours, 0, data.colours);
-    const projected = buffer(data.count * 32, STORAGE);
+    const { count, coefficients } = scene;
+    this.splats = buffer(count * SPLAT_FLOATS * 4, STORAGE | COPY_DST);
+    this.colours = buffer(count * colourWords(coefficients) * 4, STORAGE | COPY_DST);
+    const projected = buffer(count * 32, STORAGE);
     this.camera = buffer(this.cameraData.byteLength, UNIFORM | COPY_DST);
     this.size = buffer(16, UNIFORM | COPY_DST);
-    this.highlighted = buffer(Math.ceil(data.count / 32) * 4, STORAGE | COPY_DST);
+    this.highlighted = buffer(Math.ceil(count / 32) * 4, STORAGE | COPY_DST);
     this.arguments = buffer(16, STORAGE | INDIRECT | COPY_DST | COPY_SRC);
 
     const group = (pipeline: GPUPipelineBase, buffers: GPUBuffer[]) =>
@@ -90,7 +91,7 @@ export class Renderer {
       });
     const { input, output } = sorter;
     this.projectGroup = group(pipelines.project, [
-      this.camera, splats, colours, projected, input.keys, input.values, this.arguments,
+      this.camera, this.splats, this.colours, projected, input.keys, input.values, this.arguments,
       this.highlighted,
     ]); // prettier-ignore
     this.drawGroup = group(pipelines.draw, [this.size, projected, output.values]);
@@ -104,7 +105,7 @@ export class Renderer {
 
   static async create(
     device: GPUDevice,
-    scene: Scene,
+    scene: SceneInfo,
     canvasFormat: GPUTextureFormat,
     imageFormat: ImageFormat = "rgba16float",
   ): Promise<Renderer> {
@@ -139,20 +140,27 @@ export class Renderer {
       }),
       RadixSorter.create(device, scene.count, KEY_BYTES),
     ]);
-    const { count, coefficients } = scene;
     const renderer = new Renderer(
       device,
-      { count, coefficients },
+      scene,
       { project: projectPipeline, draw: drawPipeline, show: showPipeline },
       sorter,
       imageFormat,
-      scene,
     );
     if (await device.popErrorScope()) {
       renderer.destroy();
       throw new SceneError("The GPU has not enough free memory for this scene.");
     }
     return renderer;
+  }
+
+  /** Add Gaussians to the image. Parts must come in order. */
+  append({ first, splats, colours }: ScenePart): void {
+    if (first !== this.loaded) throw new Error("A part of the scene is missing.");
+    const words = colourWords(this.scene.coefficients);
+    this.device.queue.writeBuffer(this.splats, first * SPLAT_FLOATS * 4, splats);
+    this.device.queue.writeBuffer(this.colours, first * words * 4, colours);
+    this.loaded = first + splats.length / SPLAT_FLOATS;
   }
 
   /** Show some Gaussians in colour and the others dark. One bit each; nothing to stop. */
@@ -170,7 +178,7 @@ export class Renderer {
       floats[12 + r] = -(rows[r]![0] * p[0] + rows[r]![1] * p[1] + rows[r]![2] * p[2]);
     floats[15] = 1;
     floats.set(p, 16);
-    words[19] = this.scene.count;
+    words[19] = this.loaded;
     floats.set([view.fx, view.fy, view.cx, view.cy, view.width, view.height], 20);
     words[26] = this.scene.coefficients;
     words[27] = this.highlighting ? 1 : 0;
