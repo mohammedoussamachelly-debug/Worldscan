@@ -72,9 +72,10 @@ fn colourSeenFrom(index: u32, d: vec3f) -> vec3f {
 @compute @workgroup_size(256)
 fn project(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x;
-  if (i >= camera.count) { return; }
+  if (i >= arrayLength(&keys)) { return; }
   keys[i] = HIDDEN;
   values[i] = i;
+  if (i >= camera.count) { return; } // not loaded yet
 
   let s = splats[i];
   let mean = vec3f(s[0], s[1], s[2]);

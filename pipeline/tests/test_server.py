@@ -1,6 +1,8 @@
 """From a trained scene to an answer over HTTP, with a stand-in for the text model."""
 
 import base64
+import os
+import shutil
 
 import numpy as np
 import pytest
@@ -9,6 +11,7 @@ import torch
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
+from worldscan import compress
 from worldscan import index as indexes
 from worldscan.dataset import save_cameras
 from worldscan.errors import WorldScanError
@@ -63,7 +66,11 @@ def test_an_absent_object_gives_no_match(client):
 
 
 def test_the_scene_files_are_served(client, scene):
-    assert client.get("/api/scene").json() == {"name": scene.root.name, "search": True}
+    assert client.get("/api/scene").json() == {
+        "name": scene.root.name,
+        "file": "scene.ply",
+        "search": True,
+    }
     assert client.get("/api/scene.ply").content == scene.ply.read_bytes()
     assert len(client.get("/api/cameras.json").json()) == 24
 
@@ -86,3 +93,24 @@ def test_an_index_of_another_scene_is_refused(scene, tmp_path):
     other.index.write_bytes(scene.index.read_bytes())
     with pytest.raises(WorldScanError, match="another scene"):
         Searcher(other, clip=FakeClip())
+
+
+def test_a_compact_scene_is_served_and_its_highlight_follows_its_order(scene, tmp_path):
+    folder = SceneFolder(tmp_path)
+    shutil.copytree(scene.root, tmp_path, dirs_exist_ok=True)
+    result = compress.run(folder)
+    searcher = Searcher(folder, SearchSettings(cell=0.08), FakeClip())
+    client = TestClient(create_app(folder, searcher, None), base_url="http://localhost")
+    assert client.get("/api/scene").json()["file"] == "scene.wsplat"
+    decoded = compress.decode(client.get("/api/scene.wsplat").content)
+    assert len(decoded) == result["gaussians"]
+    answer = client.get("/api/search", params={"q": "red chair"}).json()
+    bits = np.frombuffer(base64.b64decode(answer["highlight"]), np.uint8)
+    marked = np.unpackbits(bits, bitorder="little")[: len(decoded)].astype(bool)
+    distance = (decoded.means[marked] - torch.tensor(OBJECTS[0].centre)).abs().amax(0)
+    assert marked.sum() > 20
+    assert (distance <= torch.tensor(OBJECTS[0].size) / 2 + 0.01).all()
+    later = folder.compact.stat().st_mtime + 10
+    os.utime(folder.ply, (later, later))
+    with pytest.raises(WorldScanError, match="newer"):
+        create_app(folder, searcher, None)

@@ -7,6 +7,7 @@ scene/
   dataset/          undistorted images, cameras.json, points.npy: input of training
   checkpoints/      training state, to resume after an interruption
   scene.ply         the result
+  scene.wsplat      the same scene, small enough for the web
   index.npz         a feature per Gaussian, for text search
 """
 
@@ -60,6 +61,7 @@ class SceneFolder:
         self.dataset = self.root / "dataset"
         self.checkpoints = self.root / "checkpoints"
         self.ply = self.root / "scene.ply"
+        self.compact = self.root / "scene.wsplat"
         self.index = self.root / "index.npz"
         self.bundle = self.root / "bundle.zip"
         self.manifest_path = self.root / "manifest.json"

@@ -33,11 +33,12 @@ const LIMITS = {
   rgba16float: { average: 0.004, largest: 4 / 255 },
 };
 for (const [format, limit] of Object.entries(LIMITS))
-  test(`${format} images match the Python reference renderer`, async ({ page }) => {
+  for (const file of ["scene.ply", "scene.wsplat"])
+  test(`${format} images of ${file} match the Python reference renderer`, async ({ page }) => {
     await openHarness(page);
     for (const index of [0, 1, 2]) {
-      const result = await page.evaluate(([f, i, g]) => window.harness.compare(f, i, g), [
-        FIXTURE, index, format as keyof typeof LIMITS,
+      const result = await page.evaluate(([f, i, g, n]) => window.harness.compare(f, i, g, n), [
+        FIXTURE, index, format as keyof typeof LIMITS, file,
       ] as const); // prettier-ignore
       test.skip(!result, "this GPU cannot blend 32-bit floats");
       if (!result) return;
@@ -87,8 +88,8 @@ test("highlighted Gaussians stay bright and the others turn dark", async ({ page
 });
 
 test("a served scene opens by itself and can be searched", async ({ page }) => {
-  await page.route("**/api/scene", (route) => route.fulfill({ json: { name: "test", search: true } }));
-  for (const name of ["scene.ply", "cameras.json"])
+  await page.route("**/api/scene", (route) => route.fulfill({ json: { name: "test", file: "scene.wsplat", search: true } }));
+  for (const name of ["scene.wsplat", "cameras.json"])
     await page.route(`**/api/${name}`, (route) => route.fulfill({ path: `tests/gpu/fixture/${name}` }));
   await page.route("**/api/search*", (route) => {
     const query = new URL(route.request().url()).searchParams.get("q");

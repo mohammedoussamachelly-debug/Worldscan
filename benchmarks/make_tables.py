@@ -99,6 +99,34 @@ def search_table() -> str:
     return to_markdown(rows)
 
 
+COMPRESSION_HEADER = ["Scene", "Version", "Gaussians", "Size", "Smaller", "PSNR (dB)", "SSIM"]
+
+
+def compression_table(part: str) -> str:
+    rows = [COMPRESSION_HEADER, ["---"] * len(COMPRESSION_HEADER)]
+    for path in sorted((FOLDER / "results").glob("*-compression.json")):
+        report = json.loads(path.read_text(encoding="utf-8"))
+        original = report["ply_bytes"]
+        for row in report[part]:
+            label = row["label"]
+            if part == "curve":
+                label = f"keep {100 * float(label):g}% of the contributions"
+            elif part == "loading":
+                label = "part of the file"
+            rows.append(
+                [
+                    report["scene"],
+                    label,
+                    f"{row['gaussians']:,}",
+                    f"{row['bytes'] / 1e6:.1f} MB",
+                    f"{original / row['bytes']:.1f}x",
+                    f"{row['psnr']:.2f}",
+                    f"{row['ssim']:.3f}",
+                ]
+            )
+    return to_markdown(rows)
+
+
 def replace_table(text: str, name: str, table: str) -> str:
     start, end = f"<!-- {name}:start -->\n", f"<!-- {name}:end -->"
     before, rest = text.split(start)
@@ -111,6 +139,8 @@ def main() -> None:
     updated = replace_table(current, "results", reconstruction_table())
     updated = replace_table(updated, "viewer", viewer_table())
     updated = replace_table(updated, "search", search_table())
+    for part in ("curve", "ablation", "loading"):
+        updated = replace_table(updated, f"compression-{part}", compression_table(part))
     if "--check" not in sys.argv[1:]:
         README.write_text(updated, encoding="utf-8", newline="\n")
     elif updated != current:

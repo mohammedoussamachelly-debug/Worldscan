@@ -1,6 +1,6 @@
 # Architecture
 
-Status: stage 3 (text search). Compression and the web app do not exist yet.
+Status: stage 4 (compression). The web app does not exist yet.
 
 ```
 video.mp4
@@ -16,6 +16,11 @@ scene.ply
    |  evaluate   PSNR, SSIM, LPIPS on images held out         GPU (Colab)
    v
 metrics.json
+
+dataset/ + scene.ply
+   |  compress   pruning, quantisation, codebook               GPU, or slowly CPU
+   v
+scene.wsplat     the same scene, small enough for the web
 
 dataset/ + scene.ply
    |  index      SAM 2 regions, OpenCLIP features, lifting     GPU (6 GB is enough)
@@ -92,6 +97,29 @@ the place to look from.
 
 **The server is local.** `worldscan view` listens on 127.0.0.1 only. The browser gets one bit
 per Gaussian to highlight, and the shader darkens the rest.
+
+## Compression
+
+The format is in [wsplat.md](wsplat.md) and the measurements in
+[benchmarks](../benchmarks/README.md#compression).
+
+**Pruning looks at the images.** The importance of a Gaussian is the sum of its weights over
+all pixels of the training images, from the same exact lists as the lifting. The fewest
+Gaussians that hold 99.9% of the total are kept. Test images are not used.
+
+**Neighbours share their limits.** Positions, scales and base colours are whole numbers
+between the lowest and highest value of a block of 256 neighbours.
+
+**View-dependent colour is a codebook.** It takes 45 of the 59 numbers of a Gaussian. A
+k-means, weighted by importance, finds 16,384 typical patterns, and each Gaussian stores
+the number of one of them.
+
+**The scene appears before it is complete.** The file is a list of layers, the most
+important Gaussians first. A worker decodes each layer and the page draws what it has.
+
+**Search still works.** The features belong to the Gaussians of `scene.ply`. The server
+keeps the number that each Gaussian of `scene.wsplat` had there, and reorders the
+highlight. It refuses to start when `scene.ply` is newer.
 
 ## Conventions
 

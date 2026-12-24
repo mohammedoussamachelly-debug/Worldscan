@@ -1,7 +1,7 @@
 import { Controls } from "./controls";
 import { openDevice, Renderer } from "./gpu/renderer";
-import type { LoaderReply } from "./loader.worker";
-import { type Scene, SceneError } from "./ply";
+import type { LoaderReply, LoaderRequest } from "./loader.worker";
+import { SceneError, type SceneInfo, type ScenePart } from "./ply";
 import { type Answer, search, servedScene } from "./search";
 import { type CameraEntry, flight, viewFromEntry, Walker } from "./view";
 
@@ -23,13 +23,22 @@ function say(text: string): void {
   welcome.hidden = false;
 }
 
-function parse(file: Blob): Promise<Scene> {
+/** Read a scene in the background. `onPart` is called for each part, one at a time. */
+function read(
+  request: LoaderRequest,
+  onPart: (info: SceneInfo, part: ScenePart) => Promise<void> | void,
+): Promise<void> {
   const worker = new Worker(new URL("./loader.worker.ts", import.meta.url), { type: "module" });
-  return new Promise<Scene>((resolve, reject) => {
-    worker.onmessage = ({ data }: MessageEvent<LoaderReply>) =>
-      "scene" in data ? resolve(data.scene) : reject(new SceneError(data.error));
+  let queue: Promise<void> = Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    worker.onmessage = ({ data }: MessageEvent<LoaderReply>) => {
+      if ("error" in data) return reject(new SceneError(data.error));
+      queue = queue.then(() => onPart(data.info, data.part));
+      queue.catch(reject);
+      if (data.done) queue.then(resolve, reject);
+    };
     worker.onerror = () => reject(new SceneError("The file could not be read."));
-    worker.postMessage(file);
+    worker.postMessage(request);
   }).finally(() => worker.terminate());
 }
 
@@ -45,38 +54,60 @@ async function readCameras(file: File): Promise<CameraEntry[]> {
 const ready = openDevice();
 let loading = false;
 
-async function open(files: File[], canSearch = false): Promise<void> {
-  const ply = files.find((f) => /\.ply$/i.test(f.name));
-  const json = files.find((f) => /\.json$/i.test(f.name));
-  if (loading || (!ply && !json)) return;
+interface Source {
+  name: string;
+  from: Blob | string;
+}
+
+async function open(scene?: Source, camerasFile?: File, canSearch = false): Promise<void> {
+  if (loading || (!scene && !camerasFile)) return;
   loading = true;
   try {
     const { device, name } = await ready;
-    const entries = json && (await readCameras(json));
-    if (ply) {
-      say(`Opening ${ply.name}…`);
-      const scene = await parse(ply);
-      current?.renderer.destroy(); // first, so that both never need memory at once
-      current = undefined;
-      const format = navigator.gpu.getPreferredCanvasFormat();
-      const renderer = await Renderer.create(device, scene, format);
-      current = { renderer, label: `${scene.count.toLocaleString("en")} Gaussians · ${name}` };
-      controls.speed = scene.radius * 0.4;
-      Object.assign(walker, new Walker());
-      find<HTMLElement>("#search").hidden = !canSearch;
-      show(undefined);
-    }
-    if (entries) walker.startFrom((cameras = entries));
+    const entries = camerasFile && (await readCameras(camerasFile));
+    if (entries) cameras = entries;
+    if (scene) {
+      say(`Opening ${scene.name}…`);
+      const compact = /\.wsplat$/i.test(scene.name);
+      let renderer: Renderer | undefined;
+      await read({ source: scene.from, compact }, async (info, part) => {
+        if (!renderer) {
+          current?.renderer.destroy(); // first, so that both never need memory at once
+          current = undefined;
+          const format = navigator.gpu.getPreferredCanvasFormat();
+          renderer = await Renderer.create(device, info, format);
+          current = { renderer, label: `${info.count.toLocaleString("en")} Gaussians · ${name}` };
+          controls.speed = info.radius * 0.4;
+          Object.assign(walker, new Walker());
+          find<HTMLElement>("#search").hidden = !canSearch;
+          show(undefined);
+          if (entries) walker.startFrom(entries);
+          enter();
+        }
+        renderer.append(part);
+        dirty = true;
+      });
+    } else if (entries) walker.startFrom(entries);
     dirty = true;
-    if (!current) return say("Now add the scene.ply file.");
+    if (!current) return say("Now add the scene file (.ply or .wsplat).");
     welcome.hidden = true;
-    find<HTMLElement>("footer").hidden = false;
-    canvas.focus();
   } catch (error) {
     say(error instanceof Error ? error.message : String(error));
   } finally {
     loading = false;
   }
+}
+
+function openFiles(files: File[]): void {
+  const scene = files.find((f) => /\.(ply|wsplat)$/i.test(f.name));
+  void open(scene && { name: scene.name, from: scene }, files.find((f) => /\.json$/i.test(f.name)));
+}
+
+/** Leave the welcome screen. */
+function enter(): void {
+  welcome.hidden = true;
+  find<HTMLElement>("footer").hidden = false;
+  canvas.focus();
 }
 
 let answer: Answer | undefined;
@@ -131,7 +162,7 @@ window.addEventListener("keydown", (event) => {
 
 const input = find<HTMLInputElement>("#files");
 input.addEventListener("change", () => {
-  void open([...(input.files ?? [])]);
+  openFiles([...(input.files ?? [])]);
   input.value = "";
 });
 window.addEventListener("dragover", (event) => {
@@ -142,7 +173,7 @@ window.addEventListener("dragleave", () => document.body.classList.remove("dragg
 window.addEventListener("drop", (event) => {
   event.preventDefault();
   document.body.classList.remove("dragging");
-  void open([...(event.dataTransfer?.files ?? [])]);
+  openFiles([...(event.dataTransfer?.files ?? [])]);
 });
 
 function start({ device }: { device: GPUDevice }): void {
@@ -197,12 +228,12 @@ async function openServed(): Promise<void> {
   if (!served) return;
   say(`Loading ${served.name}…`);
   try {
-    const files = ["scene.ply", "cameras.json"].map(async (name) => {
-      const reply = await fetch(`api/${name}`);
-      if (!reply.ok) throw new SceneError(`${name} could not be loaded.`);
-      return new File([await reply.blob()], name);
-    });
-    await open(await Promise.all(files), served.search);
+    const reply = await fetch("api/cameras.json");
+    if (!reply.ok) throw new SceneError("cameras.json could not be loaded.");
+    const camerasFile = new File([await reply.blob()], "cameras.json");
+    // Compact scenes are drawn while they load, so the page needs the address, not the file.
+    const from = new URL(`api/${served.file}`, document.baseURI).href;
+    await open({ name: served.file, from }, camerasFile, served.search);
   } catch (error) {
     say(error instanceof Error ? error.message : String(error));
   }

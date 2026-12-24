@@ -1,10 +1,13 @@
 /** Gives the Playwright tests access to the GPU code, outside the real page. */
 import { type ImageFormat, openDevice, Renderer } from "../../src/gpu/renderer";
 import { RadixSorter } from "../../src/gpu/sort";
-import { parsePly } from "../../src/ply";
+import { colourWords, parsePly, SPLAT_FLOATS } from "../../src/ply";
 import { type CameraEntry, lens, type View, viewFromEntry } from "../../src/view";
+import { readWsplat } from "../../src/wsplat";
 
 const { device, name } = await openDevice();
+const FRONT: CameraEntry = { width: 64, height: 48, fx: 50, fy: 50, cx: 32, cy: 24,
+  world_to_camera: [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 3], [0, 0, 0, 1]] }; // prettier-ignore
 const errors: string[] = [];
 device.onuncapturederror = (event) => errors.push(event.error.message);
 
@@ -36,18 +39,34 @@ async function checkSort(count: number, keyRange: number): Promise<string> {
 }
 
 async function load(url: string, format?: ImageFormat): Promise<{ renderer: Renderer; count: number }> {
-  const scene = parsePly(await (await fetch(url)).arrayBuffer());
-  return { renderer: await Renderer.create(device, scene, "bgra8unorm", format), count: scene.count };
+  const file = await fetch(url);
+  if (url.endsWith(".wsplat")) {
+    let renderer: Renderer | undefined;
+    let first = 0;
+    for await (const { scene, ready } of readWsplat(file.body!)) {
+      renderer ??= await Renderer.create(device, scene, "bgra8unorm", format);
+      const words = colourWords(scene.coefficients);
+      const splats = scene.splats.slice(first * SPLAT_FLOATS, ready * SPLAT_FLOATS);
+      renderer.append({ first, splats, colours: scene.colours.slice(first * words, ready * words) });
+      renderer.render(viewFromEntry(FRONT)); // a frame between two layers must do no harm
+      first = ready;
+    }
+    return { renderer: renderer!, count: first };
+  }
+  const scene = parsePly(await file.arrayBuffer());
+  const renderer = await Renderer.create(device, scene, "bgra8unorm", format);
+  renderer.append({ first: 0, ...scene });
+  return { renderer, count: scene.count };
 }
 
 /** Largest and average difference with an image made by the Python renderer. */
-async function compare(folder: string, index: number, format: ImageFormat) {
+async function compare(folder: string, index: number, format: ImageFormat, name = "scene.ply") {
   if (format === "rgba32float" && !device.features.has("float32-blendable")) return undefined;
   const cameras: CameraEntry[] = await (await fetch(`${folder}/cameras.json`)).json();
   const reference = new Float32Array(
-    await (await fetch(`${folder}/reference_${index}.bin`)).arrayBuffer(),
+    await (await fetch(`${folder}/${name === "scene.ply" ? "reference" : "compact"}_${index}.bin`)).arrayBuffer(),
   );
-  const { renderer } = await load(`${folder}/scene.ply`, format);
+  const { renderer } = await load(`${folder}/${name}`, format);
   renderer.render(viewFromEntry(cameras[index]!));
   const { pixels: image, visible } = await renderer.readImage();
   renderer.destroy();

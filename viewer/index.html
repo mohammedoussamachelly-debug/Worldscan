@@ -12,10 +12,10 @@
     <canvas tabindex="0" aria-label="3D scene. Move with W, A, S, D and look with the arrow keys."></canvas>
     <main id="welcome">
       <h1>WorldScan</h1>
-      <p>Drop a <code>scene.ply</code> here to walk through it. Add its <code>cameras.json</code>
+      <p>Drop a <code>scene.ply</code> or <code>.wsplat</code> here to walk through it. Add its <code>cameras.json</code>
         to start where the video started. Files stay on this computer.</p>
       <label class="button">Open a scene
-        <input type="file" id="files" accept=".ply,.json" multiple />
+        <input type="file" id="files" accept=".ply,.wsplat,.json" multiple />
       </label>
       <p id="message" role="status"></p>
     </main>
